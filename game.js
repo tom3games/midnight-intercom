@@ -564,6 +564,8 @@
     token++; S.ended = true; ui.busy = true; setChecks(false); chatMode(false); ui.gap = false
     const sub = tx().rageSub
     window.__scares.push('rage')
+    // 2026-12-20 キレた顔の寄り（art/genrage.sh で作った img/r_*.webp）。扉が破られるまでの数秒で読む。読めなければ今の顔を寄せて使う
+    const rIm = new Image(); rIm.src = 'img/r_' + v.pid.slice(2) + '.webp'
     ui.off = 0; ui.view = 'cam'; V = v; bed(false)
     await wait(900)
     setSub('', sub[0]); Snd.play('knock', { vol: 0.8 }); await wait(1300)
@@ -584,7 +586,11 @@
       const a = (performance.now() - t0) / 1000
       const k = Math.min(1, a / 0.16), ease = 1 - (1 - k) * (1 - k) * (1 - k)
       x.fillStyle = '#050000'; x.fillRect(0, 0, W, H)
-      if (im && im.naturalWidth) {
+      if (rIm.complete && rIm.naturalWidth) {   // 画面全体に叩きつけ、ゆっくり迫る
+        const z = (a < 0.1 ? 1.5 - 0.45 * (1 - (1 - a / 0.1) ** 3) : 1.05 + (a - 0.1) * 0.05) , s = Math.max(W / rIm.naturalWidth, H / rIm.naturalHeight) * z
+        const dw = rIm.naturalWidth * s, dh = rIm.naturalHeight * s, j = 18 * (1 - Math.min(1, a / 1.4))
+        x.drawImage(rIm, (W - dw) / 2 + (Math.random() - 0.5) * j, (H - dh) / 2 + (Math.random() - 0.5) * j, dw, dh)
+      } else if (im && im.naturalWidth) {
         const iw = im.naturalWidth, ih = im.naturalHeight, span = Math.max(0.04, e[2] - e[0]) * iw
         const cx = (e[0] + e[2]) / 2 * iw, cy = e[1] * ih + span * 0.85
         const sw = span * (7.5 - 4.4 * ease - a * 0.45), sh = sw * H / W
