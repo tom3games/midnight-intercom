@@ -7,13 +7,13 @@
   const PASSIVE = ['blink', 'breath', 'glitch'], ACTIVE = ['talk', 'palm', 'light', 'peep']
   const CHILD_TELLS = ['glitch', 'talk', 'peep']
   const HUMAN_ODD = [['peep', 0.12], ['glitch', 0.12], ['talk', 0.12], ['light', 0.1]]
+  const TOPICS = ['what', 'family', 'like', 'out']
 
   function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
   const pick = (r, a) => a[Math.floor(r() * a.length)]
   function shuffle(r, a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
   const P = id => PEOPLE.find(p => p.id === id)
 
-  // 名簿（番地の順）
   function roster() {
     const rows = PEOPLE.filter(p => Array.isArray(p.addr)).map(p => ({ addr: p.addr, nm: p.nm })).concat(FILLER)
     rows.push({ addr: CFG.home, home: true })
@@ -21,18 +21,15 @@
     return rows
   }
 
-  // 1人ぶんの「その夜の姿」を決める
   function makeVisitor(r, pid, creature, extra) {
     const p = P(pid), v = Object.assign({ pid, creature, tells: [], patience: CFG.patience[0] + r() * (CFG.patience[1] - CFG.patience[0]) }, extra)
     if (creature) {
       if (p.child) v.tells = shuffle(r, CHILD_TELLS).slice(0, 2)
       else {
-        // 見ているだけで分かる変な所は多くて1つ。残りは確かめる操作でしか出ない
         const pas = r() < 0.6 ? [pick(r, PASSIVE)] : []
         v.tells = pas.concat(shuffle(r, ACTIVE).slice(0, 3 - pas.length))
       }
     } else {
-      // 人間にも起こる変な所: その人のくせ、または誰にでも起こる事（一歩下がってのぞき穴に入らない・電波で乱れる・慌てて言い間違える・目が反射する）
       v.odd = []
       if (p.quirk && r() < p.quirk.p) v.odd.push(p.quirk.t)
       for (const [t, pr] of HUMAN_ODD) if (!p.child && !v.odd.includes(t) && r() < pr) v.odd.push(t)
@@ -46,97 +43,94 @@
     v.palmV = pick(r, ['six', 'smooth'])
     const faces = PEOPLE.filter(x => x.id !== pid && !x.child).map(x => x.id)
     v.peepV = p.child ? 'empty' : (r() < 0.5 ? 'empty' : pick(r, faces))
+    // 雑談の答えが変になるか（4つの話題ごと）。人間も言い間違える・ぼんやりする。変の種類は画面側で決める
+    v.chatOdd = TOPICS.map(() => r() < (creature ? CFG.chatOddC : CFG.chatOddH))
+    v.chatKind = TOPICS.map(() => pick(r, ['echo', 'shift', 'vague']))
     if (p.child && !creature) v.patience += 6
     return v
   }
 
-  // 1夜を作る。tutorial なら1人目は手がかりの無い人間
   function newNight(seed, opts = {}) {
     const r = rng(seed)
     const adults = shuffle(r, PEOPLE.filter(p => !p.child).map(p => p.id))
     const n = CFG.visitors
     const faces = adults.slice(0, n - 1)
-    const withChild = r() < 0.7
-    if (withChild) faces.splice(5 + Math.floor(r() * 9), 0, 'p_child'); else faces.push(adults[n - 1])
-    // 生命体の席（1人目は練習なら人間）
-    let idx = shuffle(r, faces.map((_, i) => i).filter(i => !(opts.tutorial && i === 0)))
+    if (r() < 0.7) faces.splice(4 + Math.floor(r() * 5), 0, 'p_child'); else faces.push(adults[n - 1])
+    // 毎晩必ず起きる場面の席（夜ごとに少しずれる）
+    const knockAfter = 1 + Math.floor(r() * 2), stayAt = 3 + Math.floor(r() * 2), dopAt = 5 + Math.floor(r() * 2), revAt = 8
+    const idx = shuffle(r, faces.map((_, i) => i).filter(i => !(opts.tutorial && i === 0) && i !== dopAt))
     const cre = new Set(idx.slice(0, CFG.creatures))
     const list = faces.map((pid, i) => makeVisitor(r, pid, cre.has(i)))
-    if (opts.tutorial) { list[0].odd = []; list[0].tutorial = true }
-    const dopAt = 11 + Math.floor(r() * 5)
-    return { seed, r, list, i: -1, inside: [], lostH: 0, everC: 0, dopAt, dopDone: false, events: [], log: [], over: null }
+    if (opts.tutorial) { list[0].odd = []; list[0].tutorial = true; list[0].chatOdd = [false, false, false, false] }
+    // 急に出る驚かし（山場の停電とは別に毎晩2回。場所と種類は夜ごとに変わる）
+    const pool = shuffle(r, [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => i !== stayAt && i !== dopAt && i !== revAt))
+    const types = shuffle(r, ['peep', 'lunge', 'idle'])
+    const scares = [{ at: pool[0], type: types[0] }, { at: pool[1], type: types[1] }]
+    return { seed, r, list, i: -1, inside: [], refused: [], lostH: 0, everC: 0, knockAfter, stayAt, dopAt, revAt, scares, dopDone: false, revDone: false, events: [], log: [], over: null, lastChat: '' }
   }
 
-  // 次の訪問者（同じ顔の再訪はここで作る）
+  function revenant(s) {
+    const x = s.refused.slice().reverse().find(q => !P(q.pid).child)
+    if (!x) return null
+    s.revDone = true
+    const v = makeVisitor(s.r, x.pid, true, { rev: true }); return v
+  }
+
   function next(s) {
     s.i++
     if (s.i >= s.list.length) return null
-    if (!s.dopDone && s.i >= s.dopAt && s.inside.length) {
+    if (s.i === s.dopAt && !s.dopDone) {
       s.dopDone = true
       const x = s.inside.filter(q => !q.doppel)[0] || s.inside[0]
-      const v = makeVisitor(s.r, x.pid, !x.creature, { doppel: true, twin: x.uid })
-      if (!v.creature) v.patience += 4
-      s.list[s.i] = v
+      if (x) {
+        const v = makeVisitor(s.r, x.pid, !x.creature, { doppel: true, twin: x.uid })
+        if (!v.creature) v.patience += 4
+        s.list[s.i] = v
+      } else { const v = revenant(s); if (v) s.list[s.i] = v }
     }
+    if (s.i === s.revAt && !s.revDone) { const v = revenant(s); if (v) s.list[s.i] = v }
     const v = s.list[s.i]; v.uid = s.i
     return v
   }
 
   function count(s) { const c = s.inside.filter(q => q.creature).length; return { H: s.inside.length - c, C: c } }
 
-  // 開ける / 切る / 時間切れ
   function decide(s, v, act) {
     s.log.push({ i: s.i, pid: v.pid, creature: v.creature, act })
     if (act === 'open') {
       if (s.inside.length >= CFG.cap) return false
-      s.inside.push({ uid: v.uid, pid: v.pid, creature: v.creature, since: 0, reps: 0, doppel: !!v.doppel })
+      s.inside.push({ uid: v.uid, pid: v.pid, creature: v.creature, doppel: !!v.doppel })
       if (v.creature) s.everC++
-    } else if (!v.creature && s.inside.length < CFG.cap) s.lostH++   // 満員で断るのは数えない
+    } else {
+      s.refused.push({ pid: v.pid, uid: v.uid })
+      if (!v.creature && s.inside.length < CFG.cap) s.lostH++
+    }
     return true
   }
 
-  // 1人ぶんが終わった後、家の中で起きる事
-  function afterVisit(s) {
-    const ev = []
-    for (const q of s.inside.slice()) {
-      if (!q.creature) continue
-      q.since++
-      if (q.since >= (q.reps ? CFG.replaceAgain : CFG.replaceAfter)) {
-        const hs = s.inside.filter(x => !x.creature)
-        if (hs.length) {
-          const vic = hs[Math.floor(s.r() * hs.length)]
-          vic.creature = true; vic.replaced = true; vic.since = 0; vic.reps = 1
-          ev.push({ uid: vic.uid, by: q.uid })
-        }
-        q.since = 0; q.reps++
-      }
-    }
-    if (count(s).C >= 3) s.over = 'swarm'
-    return ev
-  }
+  // 1人ぶんが終わった後、家の中の物音（中の人の正体とは関係なく起きる）
+  function afterVisit(s) { return s.inside.length && s.r() < 0.3 ? [{ creak: true }] : [] }
 
-  function expel(s, uid) {
-    const k = s.inside.findIndex(q => q.uid === uid); if (k < 0) return null
-    const q = s.inside.splice(k, 1)[0]
-    if (!q.creature) s.lostH++
-    s.log.push({ expel: uid, creature: q.creature })
-    return q
+  // 5時半の停電で、家の中のカメラに映す順（先頭は人間にして山場を後ろへ）
+  function revealOrder(s) {
+    const a = shuffle(s.r, s.inside), k = a.findIndex(q => !q.creature)
+    if (k > 0) { const t = a[0]; a[0] = a[k]; a[k] = t }
+    return a
   }
 
   function ending(s) {
-    if (s.over) return s.over
     const { H, C } = count(s)
-    if (C >= 3) return 'swarm'
+    if (C >= 2) return 'swarm'
+    if (C === 1) return 'erode'
     if (H === 0) return 'alone'
-    if (C >= 1) return 'erode'
     if (H < CFG.minRescue || s.lostH >= CFG.maxLost) return 'spread'
-    if (H >= 7) return s.everC === 0 ? 'perfect' : 'full'
+    if (s.lostH === 0) return 'perfect'
+    if (s.lostH === 1) return 'full'
     return 'enough'
   }
 
-  // 手がかりが「見える」か（人間のくせも同じ見え方で出る）
   function shows(v, t) { return v.tells.includes(t) || (v.odd || []).includes(t) }
 
-  const api = { TELLS, rng, roster, newNight, next, decide, afterVisit, expel, ending, count, shows, P }
+  const api = { TELLS, TOPICS, rng, roster, newNight, next, decide, afterVisit, revealOrder, ending, count, shows, P }
   if (typeof module !== 'undefined') module.exports = api; else root.Logic = api
 })(typeof window !== 'undefined' ? window : globalThis, typeof CFG !== 'undefined' ? { CFG, PEOPLE, FILLER } : null)

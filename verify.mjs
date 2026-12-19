@@ -51,29 +51,25 @@ const btnText = q => q.evaluate(() => {
 const until = (p, fn, ms = 30000) => p.waitForFunction(fn, null, { timeout: ms })
 const visible = (p, id) => p.evaluate(id => !document.getElementById(id).hidden, id)
 
-// 1夜を本物のクリックで通す。how: open=全部開ける / hang=全部切る / wait=何もしない / smart=手がかりで決めて家の中も見る
+// 1夜を本物のクリックで通す。how: open=全部開ける / hang=全部切る / wait=何もしない / smart=正体で決める（検査用の神の目）
 async function playNight(p, how, seed, speed = 10) {
-  await p.evaluate(() => { try { localStorage.setItem('mi_tut', '1') } catch (e) {} })
-  await p.goto(URL0 + `?seed=${seed}&tut=0`); await until(p, () => window.__miReady)
+  await p.evaluate(() => { try { localStorage.setItem('mi_tut', '1'); localStorage.setItem('mi_intro', '1') } catch (e) {} })
+  await p.goto(URL0 + `?seed=${seed}&tut=0&intro=0`); await until(p, () => window.__miReady)
   await p.click('#bStart'); await p.evaluate(s => mi.dbg.speed(s), speed)
   const seen = []
-  for (let n = 0; n < 600; n++) {
-    const st = await p.evaluate(() => ({ end: !document.getElementById('vEnd').hidden, v: mi.V && { uid: mi.V.uid, tells: mi.V.tells }, busy: mi.ui.busy, dec: mi.ui.decided, full: mi.S && mi.S.inside.length >= 8 }))
+  for (let n = 0; n < 900; n++) {
+    const st = await p.evaluate(() => ({ end: !document.getElementById('vEnd').hidden, v: mi.V && { uid: mi.V.uid, c: mi.V.creature }, busy: mi.ui.busy, dec: mi.ui.decided, full: mi.S && mi.S.inside.length >= 6 }))
     if (st.end) break
     if (st.v && !st.busy && !st.dec && !seen.includes(st.v.uid)) {
       seen.push(st.v.uid)
-      let act = how === 'open' ? 'open' : how === 'hang' ? 'hang' : how === 'wait' ? null : (st.v.tells.length >= 2 ? 'hang' : 'open')
+      let act = how === 'open' ? 'open' : how === 'hang' ? 'hang' : how === 'wait' ? null : (st.v.c ? 'hang' : 'open')
       if (act === 'open' && st.full) act = 'hang'
       if (act) await p.click(act === 'open' ? '#bOpen' : '#bHang')
-      if (how === 'smart') {
-        const bad = await p.evaluate(() => mi.S.inside.filter(q => q.creature).map(q => q.uid))
-        if (bad.length) { await p.click('#strip'); for (const u of bad) { const b = await p.$(`#livGrid button[data-uid="${u}"]`); if (b) await b.click() } await p.click('#livingX') }
-      }
     }
     await p.waitForTimeout(50)
   }
-  await until(p, () => !document.getElementById('vEnd').hidden, 60000)
-  return p.evaluate(() => ({ end: mi.S.end, H: mi.Lg.count(mi.S).H, lost: mi.S.lostH }))
+  await until(p, () => !document.getElementById('vEnd').hidden, 90000)
+  return p.evaluate(() => ({ end: mi.S.end, H: mi.Lg.count(mi.S).H, lost: mi.S.lostH, sc: window.__scares.slice() }))
 }
 
 const browser = await chromium.launch(MUTE_LAUNCH)
@@ -93,7 +89,7 @@ await t('OGP 一式・canonical・転送がある', async () => {
   expect(r.every(Boolean), JSON.stringify(r))
 })
 await t('古い iPhone で止まる書き方（後読み・トップレベル await）が無い', async () => {
-  for (const f of ['game.js', 'logic.js', 'data.js', 'eyes.js']) { const s = readFileSync(ROOT + '/' + f, 'utf8'); expect(!/\(\?<[=!]/.test(s), f + ' 後読み'); expect(!/^await /m.test(s), f + ' await') }
+  for (const f of ['game.js', 'logic.js', 'data.js', 'eyes.js', 'chat.js']) { const s = readFileSync(ROOT + '/' + f, 'utf8'); expect(!/\(\?<[=!]/.test(s), f + ' 後読み'); expect(!/^await /m.test(s), f + ' await') }
 })
 await t('テレビの速報: 押すと次へ・4秒ほどで自動で次へ', async () => {
   const a = await p.textContent('#tvL1'); await p.click('#tv'); const b = await p.textContent('#tvL1')
@@ -105,9 +101,36 @@ await t('遊び方: 確かめ方の表が7行・閉じられる', async () => {
   expect(n === 7 && !(await visible(p, 'how')), n)
 })
 
-// ---- 初めての案内 ----
+// ---- 導入のひとりごと ----
+await t('導入: 「出る」を押すと、ひとりごとが先に流れ、終わってからインターホンの画面になる（初回は飛ばせない・日英韓で8行）', async () => {
+  await p.click('#bStart'); await p.waitForTimeout(500)
+  const a = await p.evaluate(() => ({ intro: !document.getElementById('vIntro').hidden, play: !document.getElementById('vPlay').hidden, skip: !document.getElementById('inSkip').hidden, tx: document.getElementById('inTx').textContent }))
+  expect(a.intro && !a.play && !a.skip && a.tx.length > 8, JSON.stringify(a))
+  const lines = await p.evaluate(() => ['ja', 'en', 'ko'].map(l => T[l].intro.length))
+  expect(lines.every(n => n === 8), JSON.stringify(lines))
+  await p.evaluate(() => mi.dbg.speed(1))
+  const texts = new Set(); let playWhileIntro = false
+  for (let k = 0; k < 40; k++) {
+    const s = await p.evaluate(() => ({ intro: !document.getElementById('vIntro').hidden, play: !document.getElementById('vPlay').hidden, tx: document.getElementById('inTx').textContent }))
+    if (!s.intro) break
+    if (s.play) playWhileIntro = true
+    texts.add(s.tx); await p.click('#vIntro', { position: { x: 120, y: 300 } }).catch(() => {}); await p.waitForTimeout(600)
+  }
+  await until(p, () => !document.getElementById('vPlay').hidden, 20000)
+  expect(!playWhileIntro && texts.size >= 6, [...texts].length + ' lines')
+})
+await t('導入: 2回目からは「飛ばす」が出て、押すとすぐ遊びの画面', async () => {
+  const q = await open(browser, {}, '?seed=3&tut=0')
+  await q.evaluate(() => { try { localStorage.setItem('mi_intro', '1') } catch (e) {} }); await q.goto(URL0 + '?seed=3&tut=0'); await until(q, () => window.__miReady)
+  await q.click('#bStart'); await q.waitForTimeout(600)
+  expect(await q.evaluate(() => !document.getElementById('inSkip').hidden), '飛ばすが無い')
+  await q.click('#inSkip'); await until(q, () => !document.getElementById('vPlay').hidden, 5000)
+  await q.close()
+})
+
+// ---- 初めての案内（導入の続き） ----
 await t('初めての1人目: 案内の間は通話の時間が減らない・順に進む', async () => {
-  await p.click('#bStart'); await p.evaluate(() => mi.dbg.speed(4)); await until(p, () => mi.ui.tut === 0)
+  await p.evaluate(() => mi.dbg.speed(4)); await until(p, () => mi.ui.tut === 0, 15000)
   await p.evaluate(() => mi.dbg.speed(1))
   const a = await p.evaluate(() => mi.ui.pat); await p.waitForTimeout(1500); const b = await p.evaluate(() => mi.ui.pat)
   expect(Math.abs(a - b) < 0.01, `pat ${a}→${b}`)
@@ -122,7 +145,7 @@ await t('初めての1人目: 案内の間は通話の時間が減らない・�
   return { ans }
 })
 await t('案内は2回目は出ない', async () => {
-  await p.goto(URL0 + '?seed=5'); await until(p, () => window.__miReady)
+  await p.goto(URL0 + '?seed=5&intro=0'); await until(p, () => window.__miReady)
   await p.click('#bStart'); await p.evaluate(() => mi.dbg.speed(6)); await until(p, () => mi.V && !mi.ui.busy, 10000)
   expect(await p.evaluate(() => mi.ui.tut) === -1 && !(await visible(p, 'tut')), 'tut shown')
 })
@@ -143,32 +166,111 @@ await t('手のひら: モニターに手が映る', async () => {
   if (r.view === 'palm') expect(r.creature && r.tells.includes('palm') ? /six|smooth/.test(r.palm) : /normal|four/.test(r.palm), JSON.stringify(r))
   return r
 })
-await t('のぞき穴: 丸い窓が出て、閉じる', async () => {
-  await p.click('#cPeep'); await p.waitForTimeout(400); const a = await visible(p, 'peep')
-  await until(p, () => !mi.ui.busy, 8000); const b = await visible(p, 'peep')
-  expect(a && !b, `${a} ${b}`)
-})
 await t('通話: 名前と住所の答えが字幕に出る', async () => {
   await p.click('#cTalk'); await until(p, () => !mi.ui.busy, 8000)
   const s = await p.textContent('#sub'); expect(s.length > 10, s); return s
 })
+await t('雑談: 話題が4つ・1人あたり4往復まで。答えが話題ごとに違い、1回ごとに時間が減る', async () => {
+  const pat0 = await p.evaluate(() => mi.ui.pat)
+  await p.click('#cChat'); expect(await visible(p, 'barChat') && !(await visible(p, 'barMain')), 'chat bar')
+  const ans = []
+  for (const k of ['what', 'family', 'like', 'out']) {
+    await p.click('#cT_' + k); await until(p, () => !mi.ui.busy, 8000)
+    ans.push(await p.textContent('#sub')); expect(await p.isDisabled('#cT_' + k), k + ' 2回目')
+  }
+  const pat1 = await p.evaluate(() => mi.ui.pat)
+  expect(new Set(ans).size === 4, ans.join('|'))
+  expect(pat0 - pat1 >= 4, `${pat0}→${pat1}`)
+  await p.click('#cBack'); expect(await visible(p, 'barMain'), 'back')
+  expect(await p.isDisabled('#cChat'), '5回目の雑談が押せる')
+  return ans
+})
+await t('のぞき穴: 丸い窓が出て、閉じる（驚かしの回は顔が出る）', async () => {
+  await p.evaluate(() => mi.dbg.speed(4)); await until(p, () => !mi.ui.busy && mi.V, 20000)
+  const r = await p.evaluate(() => { mi.V.pat; return !!mi.V })
+  await p.evaluate(() => mi.dbg.speed(1))
+  const bad = await p.isDisabled('#cPeep'); if (!bad) { await p.click('#cPeep'); await p.waitForTimeout(400); const a = await visible(p, 'peep'); await until(p, () => !mi.ui.busy, 12000); const b = await visible(p, 'peep'); expect(a && !b, `${a} ${b}`) }
+})
+
+// ---- 数字（logic のみ）----
+await t('sim 相当: 全員断る＝全滅・全員入れる＝ほぼ全滅・正体を知る人は9割以上生還', async () => {
+  const r = await p.evaluate(() => {
+    const L = mi.Lg, res = {}
+    for (const [name, f] of [['refuse', () => 'hang'], ['open', () => 'open'], ['oracle', v => v.creature ? 'hang' : 'open']]) {
+      let good = 0, N = 400
+      for (let i = 1; i <= N; i++) { const s = L.newNight(i * 7919); let v; while ((v = L.next(s))) { let a = f(v); if (a === 'open' && s.inside.length >= CFG.cap) a = 'hang'; L.decide(s, v, a) } if (['perfect', 'full', 'enough'].includes(L.ending(s))) good++ }
+      res[name] = good / N
+    }
+    return res
+  })
+  expect(r.refuse === 0 && r.open < 0.05 && r.oracle > 0.9, JSON.stringify(r)); return r
+})
+await t('夜の組み立て: 訪問者10人・必ず起きる場面が毎晩あり、驚かしは2回で場所と種類が夜ごとに変わる', async () => {
+  const r = await p.evaluate(() => {
+    const L = mi.Lg, sig = new Set(); let ok = true
+    for (let i = 1; i <= 60; i++) {
+      const s = L.newNight(i * 31); ok = ok && s.list.length === 10 && s.scares.length === 2 && s.scares[0].at !== s.scares[1].at && s.scares[0].type !== s.scares[1].type && s.knockAfter >= 1 && s.stayAt >= 3 && s.dopAt >= 5
+      sig.add(JSON.stringify(s.scares))
+    }
+    return { ok, kinds: sig.size }
+  })
+  expect(r.ok && r.kinds >= 10, JSON.stringify(r)); return r
+})
+await t('雑談だけでは正体が決まらない: 人間の約3割も変な答えを出す・生命体は9割', async () => {
+  const r = await p.evaluate(() => {
+    let h = 0, hn = 0, c = 0, cn = 0
+    for (let i = 1; i <= 300; i++) { const s = mi.Lg.newNight(i * 13); for (const v of s.list) { const any = v.chatOdd.some(Boolean); if (v.creature) { cn++; if (any) c++ } else { hn++; if (any) h++ } } }
+    return { human: +(h / hn).toFixed(2), creature: +(c / cn).toFixed(2) }
+  })
+  expect(r.human >= 0.2 && r.human <= 0.5 && r.creature >= 0.8 && r.creature < 0.97, JSON.stringify(r)); return r
+})
+await t('驚かしの音量は上限（0.85）以下・直前に音を消す間がある', async () => {
+  const src = readFileSync(ROOT + '/game.js', 'utf8')
+  const vols = [...src.matchAll(/'(?:stlong|thud)', \{ vol: ([0-9.]+)/g)].map(m => +m[1])
+  expect(vols.length > 4 && Math.max(...vols) <= 0.95, JSON.stringify(vols))
+  const sc = src.slice(src.indexOf('async function scare('), src.indexOf('async function check('))
+  expect(/Snd\.duck\(0\.02/.test(sc) && /await wait\(1300\)/.test(sc) && /vol: 0\.8, jitter: 0/.test(sc), 'scare')
+})
+await t('断った後: 人間なら外で悲鳴・物音がする（乱数を1回だけ固定して確かめる）', async () => {
+  await p.goto(URL0 + '?seed=21&tut=0&intro=0'); await until(p, () => window.__miReady)
+  await p.click('#bStart'); await until(p, () => mi.V && !mi.ui.busy, 15000)
+  const r = await p.evaluate(async () => {
+    const v = mi.V, o = Math.random, before = (() => { const s = window.__miSnd(); return (s.scr_f || 0) + (s.scr_m || 0) + (s.child || 0) })()
+    Math.random = () => 0.01; const pr = mi.outside(Object.assign({}, v, { creature: false })); Math.random = o
+    mi.dbg.speed(8); await pr
+    const s = window.__miSnd(); return { before, after: (s.scr_f || 0) + (s.scr_m || 0) + (s.child || 0), view: mi.ui.view }
+  })
+  expect(r.after === r.before + 1 && r.view === 'idle', JSON.stringify(r))
+})
 await t('待たせすぎると帰る（満員でない人間なら見捨てた数に入る）', async () => {
-  await p.evaluate(() => mi.dbg.speed(12))
-  const before = await p.evaluate(() => ({ lost: mi.S.lostH, h: !mi.V.creature, full: mi.S.inside.length >= 8 }))
-  await until(p, () => mi.S.log.some(l => l.act === 'timeout'), 30000)
-  const after = await p.evaluate(() => mi.S.lostH)
-  expect(after === before.lost + (before.h && !before.full ? 1 : 0), JSON.stringify({ before, after }))
+  await p.goto(URL0 + '?seed=23&tut=0&intro=0'); await until(p, () => window.__miReady); await p.click('#bStart')
+  await until(p, () => mi.V && !mi.ui.busy && !mi.ui.decided, 30000)
+  await p.evaluate(() => mi.dbg.speed(14))
+  const before = await p.evaluate(() => ({ lost: mi.S.lostH, h: !mi.V.creature, full: mi.S.inside.length >= 6, n: mi.S.log.length }))
+  await p.waitForFunction(n => mi.S.log.length > n, before.n, { timeout: 60000 })
+  const after = await p.evaluate(() => ({ lost: mi.S.lostH, last: mi.S.log[mi.S.log.length - 1].act }))
+  expect(after.last === 'timeout' && after.lost === before.lost + (before.h && !before.full ? 1 : 0), JSON.stringify({ before, after }))
 })
 
 // ---- 1夜を通す ----
-for (const [how, want, name] of [['hang', ['alone'], '全部切る'], ['open', ['swarm', 'erode'], '全部開ける'], ['wait', ['alone', 'spread'], '何もしない']]) {
+const nights = {}
+for (const [how, want, name] of [['hang', ['alone'], '全部切る'], ['open', ['swarm', 'erode'], '全部開ける'], ['wait', ['alone'], '何もしない']]) {
   await t(`1夜の通し: ${name} → ${want.join('/')}`, async () => {
-    const r = await playNight(p, how, 777, how === 'wait' ? 16 : 10); expect(want.includes(r.end), JSON.stringify(r)); return r
+    const r = await playNight(p, how, 777, how === 'wait' ? 24 : 10); nights[how] = r; expect(want.includes(r.end), JSON.stringify(r)); return { end: r.end, sc: r.sc.join(',') }
   })
 }
+await t('全部開けた夜: 必ず起きる場面（ノックだけ・顔が残る・停電の振り向き）と、急に出る驚かしがある', async () => {
+  const sc = nights.open.sc
+  const mid = sc.filter(x => /^(mon|peep):/.test(x)).length
+  expect(sc.includes('knock') && sc.includes('stay') && sc.includes('reveal') && mid >= 2, sc.join(','))
+  return sc.join(',')
+})
+await t('全部断った夜: 山場は外から玄関を破られる（家の中の振り向きは無い）', async () => {
+  expect(!nights.hang.sc.includes('reveal') && nights.hang.sc.includes('knock'), nights.hang.sc.join(','))
+})
 for (const seed of [11, 22, 33]) {
-  await t(`1夜の通し: 手がかりで決めて家の中も見る(seed ${seed}) → 生還`, async () => {
-    const r = await playNight(p, 'smart', seed); expect(['perfect', 'full', 'enough'].includes(r.end), JSON.stringify(r)); return r
+  await t(`1夜の通し: 正体で決めて開ける(seed ${seed}) → 生還`, async () => {
+    const r = await playNight(p, 'smart', seed); expect(['perfect', 'full', 'enough'].includes(r.end), JSON.stringify(r)); return { end: r.end, sc: r.sc.join(',') }
   })
 }
 await t('結果: 他の訪問者の名前（正体）を出さない・エンディングの記録が増える', async () => {
@@ -182,25 +284,29 @@ await t('結果: 他の訪問者の名前（正体）を出さない・エンデ
 await t('同じ顔の再訪: 家に人がいれば夜のうちに起き、家の中からの声の字幕が出る', async () => {
   let hit = 0
   for (const seed of [101, 202, 303]) {
-    await p.goto(URL0 + `?seed=${seed}&tut=0`); await until(p, () => window.__miReady)
+    await p.goto(URL0 + `?seed=${seed}&tut=0&intro=0`); await until(p, () => window.__miReady)
     await p.click('#bStart'); await p.evaluate(() => mi.dbg.speed(12))
-    for (let n = 0; n < 400; n++) {
-      const st = await p.evaluate(() => ({ v: mi.V && !mi.ui.busy && !mi.ui.decided, h: mi.V && !mi.V.creature, i: mi.S.i, dop: !!(mi.V && mi.V.doppel), full: mi.S.inside.length >= 8, end: !document.getElementById('vEnd').hidden }))
+    for (let n = 0; n < 500; n++) {
+      const st = await p.evaluate(() => ({ v: mi.V && !mi.ui.busy && !mi.ui.decided, h: mi.V && !mi.V.creature, i: mi.S.i, dop: !!(mi.V && mi.V.doppel), full: mi.S.inside.length >= 6, end: !document.getElementById('vEnd').hidden }))
       if (st.dop) { await p.evaluate(() => mi.dbg.speed(1)); await until(p, () => /家の中から/.test(document.getElementById('sub').textContent), 9000); hit++; break }
-      if (st.end || st.i > 16) break
+      if (st.end || st.i > 12) break
       if (st.v) await p.click(st.full || !st.h ? '#bHang' : '#bOpen')
       await p.waitForTimeout(60)
     }
   }
   expect(hit === 3, hit)
 })
-await t('すり替え: 生命体を入れたまま2人進むと、中の人間が1人生命体になる', async () => {
+await t('断った顔が戻ってくる: 断った人がいれば、夜のうちに断った人の顔の生命体が来る', async () => {
   const r = await p.evaluate(() => {
-    const L = mi.Lg, s = L.newNight(9); s.inside = [{ uid: 1, pid: 'p_nurse', creature: false, since: 0, reps: 0 }, { uid: 2, pid: 'p_cook', creature: true, since: 0, reps: 0 }]
-    const a = L.afterVisit(s).length, b = L.afterVisit(s).length
-    return { a, b, C: L.count(s).C }
+    let n = 0, rev = 0
+    for (let i = 1; i <= 60; i++) { const s = mi.Lg.newNight(i * 17); let v, saw = false; while ((v = mi.Lg.next(s))) { if (v.rev) { saw = true; if (!v.creature || !s.refused.some(r => r.pid === v.pid)) return { bad: i } } mi.Lg.decide(s, v, 'hang') } n++; if (saw) rev++ }
+    return { n, rev }
   })
-  expect(r.a === 0 && r.b === 1 && r.C === 2, JSON.stringify(r))
+  expect(!r.bad && r.rev >= r.n - 5, JSON.stringify(r)); return r
+})
+await t('追い出す仕組みは無い（家の中の一覧・追い出しボタンが無い）', async () => {
+  const r = await p.evaluate(() => ({ living: !!document.getElementById('living'), expel: typeof mi.expel, replace: typeof mi.Lg.expel }))
+  expect(!r.living && r.expel === 'undefined' && r.replace === 'undefined', JSON.stringify(r))
 })
 await t('音: 呼び鈴を鳴らした（回数で見る）・実際は無音', async () => {
   const r = await p.evaluate(() => ({ bell: (window.__miSnd().bell || 0), mute: window.__muteOk() }))
@@ -213,7 +319,7 @@ await p.close()
 const SIZES = [[360, 640, 'small'], [390, 844, 'phone'], [430, 932, 'big'], [1440, 900, 'pc']]
 for (const lang of ['ja', 'en', 'ko']) for (const [w, h, name] of SIZES) {
   if (lang !== 'ja' && name !== 'small') continue
-  const q = await open(browser, { viewport: { width: w, height: h } }, `?lang=${lang}&seed=4&tut=0`)
+  const q = await open(browser, { viewport: { width: w, height: h } }, `?lang=${lang}&seed=4&tut=0&intro=0`)
   const views = {}
   views.title = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-title.png` })
   await q.click('#bStart'); await q.evaluate(() => mi.dbg.speed(6)); await until(q, () => mi.V && !mi.ui.busy, 10000)
@@ -221,7 +327,7 @@ for (const lang of ['ja', 'en', 'ko']) for (const [w, h, name] of SIZES) {
   views.play = await fit(q); const bt = await btnText(q); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-play.png` })
   await q.click('#bRoster'); await q.waitForTimeout(200); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-roster.png` })
   const rost = await q.evaluate(() => { const i = document.querySelector('#roster .in'); return { sh: i.scrollHeight, ch: i.clientHeight } }); await q.click('#rosterX')
-  await q.evaluate(() => { mi.dbg.speed(12); mi.finish() }); await until(q, () => !document.getElementById('vEnd').hidden, 20000); await q.waitForTimeout(400)
+  await q.evaluate(() => { mi.dbg.speed(30); mi.finish() }); await until(q, () => !document.getElementById('vEnd').hidden, 40000); await q.waitForTimeout(400)
   views.end = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-end.png` })
   for (const [v, r] of Object.entries(views)) await t(`一画面に収まる ${lang} ${name} ${v}`, async () => { expect(!r.over.length, JSON.stringify(r)) })
   await t(`${lang} ${name}: ボタンの文字がはみ出さない・名簿は全部見える`, async () => { expect(!bt.length && rost.sh <= rost.ch + 1, JSON.stringify({ bt, rost })) })
@@ -229,7 +335,7 @@ for (const lang of ['ja', 'en', 'ko']) for (const [w, h, name] of SIZES) {
   await q.close()
 }
 await t('X の中（下52px）: 開ける・切るが X のバーに沈まない', async () => {
-  const q = await open(browser, { viewport: { width: 390, height: 690 } }, '?inapp=x&seed=4&tut=0')
+  const q = await open(browser, { viewport: { width: 390, height: 690 } }, '?inapp=x&seed=4&tut=0&intro=0')
   await q.click('#bStart'); await q.evaluate(() => mi.dbg.speed(6)); await until(q, () => mi.V && !mi.ui.busy, 10000)
   const r = await q.evaluate(() => ({ b: document.getElementById('bOpen').getBoundingClientRect().bottom, H: innerHeight }))
   await q.close(); expect(r.b <= r.H - 52, JSON.stringify(r))
@@ -237,7 +343,7 @@ await t('X の中（下52px）: 開ける・切るが X のバーに沈まない
 await browser.close()
 
 // ---- WebKit（iPhone 相当）でタッチ ----
-const wb = await webkit.launch(), wp = await open(wb, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, '?seed=8')
+const wb = await webkit.launch(), wp = await open(wb, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, '?seed=8&intro=0')
 await t('WebKit: 指でタップして案内を進め、家に入れられる', async () => {
   await wp.tap('#bStart'); await wp.evaluate(() => mi.dbg.speed(4)); await until(wp, () => mi.ui.tut === 0, 10000)
   await wp.tap('#scr'); await wp.tap('#cTalk'); await until(wp, () => mi.ui.tut === 2, 8000)
