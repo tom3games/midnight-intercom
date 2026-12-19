@@ -517,7 +517,7 @@
     const t = tx(), u = 'https://tom3games.com/play/midnight-intercom/'
     const s = t.shareTx(t.endH[S.end], Lg.count(S).H) + '\n' + t.tag
     window.TM && TM.share && TM.share('x')
-    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(s) + '&url=' + encodeURIComponent(u), '_blank')
+    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(((t, c) => /\n#[^\n]*$/.test(t) ? t.replace(/\n(#[^\n]*)$/, '\n' + c + '\n$1') : t + '\n' + c)(s, ({ ja: '作', ko: '제작' }[(document.documentElement.lang || '').slice(0, 2)] || 'by') + ' @ktomo_dev')) + '&url=' + encodeURIComponent(u), '_blank')
   }
   // PC のキー
   addEventListener('keydown', e => {
