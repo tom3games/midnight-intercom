@@ -830,7 +830,7 @@
     const got = store.get('mi_ends', []); if (!got.includes(end)) { got.push(end); store.set('mi_ends', got) }
     $('vEnd').style.backgroundImage = `url(img/${GOOD[end] ? 'bg_dawn' : 'bg_dark'}.webp?v=1)`
     $('eTime').textContent = GOOD[end] ? '6:00' : '5:31'
-    $('eH').textContent = t.endH[end]; $('eL').textContent = t.endL[end]
+    { const eh = $('eH'); eh.textContent = ''; t.endH[end].replace(/([、，,])/g, '$1|').split('|').forEach(w => { const sp = document.createElement('span'); sp.style.display = 'inline-block'; sp.textContent = w; eh.appendChild(sp) }) } $('eL').textContent = t.endL[end]
     $('eN').textContent = H
     $('eDots').innerHTML = Array.from({ length: CFG.cap }, (_, k) => `<i class="${k < H ? 'on' : ''}"></i>`).join('')
     $('eEnds').innerHTML = `<span>${t.found} ${got.length}/${ENDINGS.length}</span>` + ENDINGS.map(e => `<i class="${got.includes(e) ? 'on' : ''}${e === end ? ' now' : ''}"></i>`).join('')
@@ -931,7 +931,7 @@
   document.addEventListener('click', e => { if (!$('langMenu').hidden && !e.target.closest('#langMenu')) $('langMenu').hidden = true })
   $('bPost').onclick = () => {
     const t = tx(), u = 'https://tom3games.com/play/midnight-intercom/'
-    const s = t.shareTx(t.endH[S.end], Lg.count(S).H) + '\n' + t.tag
+    const s = t.shareTx(t.endH[S.end].replace(/\|/g, ''), Lg.count(S).H) + '\n' + t.tag
     window.TM && TM.share && TM.share('x')
     window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(((t, c) => /\n#[^\n]*$/.test(t) ? t.replace(/\n(#[^\n]*)$/, '\n' + c + '\n$1') : t + '\n' + c)(s, ({ ja: '作', ko: '제작' }[(document.documentElement.lang || '').slice(0, 2)] || 'by') + ' @ktomo_dev')) + '&url=' + encodeURIComponent(u), '_blank')
   }
