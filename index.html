@@ -80,6 +80,22 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 #strip .lab{font-size:11px;color:#8d8a82;margin-right:4px;writing-mode:horizontal-tb;white-space:nowrap}
 #strip.shake{animation:shk .5s}
 @keyframes shk{20%{transform:translateX(-3px)}40%{transform:translateX(3px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+#bTurn{flex-shrink:0;white-space:nowrap;display:flex;align-items:center;gap:5px;height:44px;padding:0 10px;background:#2c2e33;color:#e6e2d6;border:1px solid #4a4c52;border-radius:22px;font-weight:800;font-size:14px;box-shadow:0 3px 0 rgba(0,0,0,.5)}
+#bTurn[disabled]{opacity:.35}
+#bTurn.cue{animation:tcue 1.6s ease-in-out infinite}
+@keyframes tcue{50%{border-color:#a8a294;box-shadow:0 0 14px rgba(230,226,214,.25),0 3px 0 rgba(0,0,0,.5)}}
+#room{position:absolute;inset:0;z-index:20;background:#020306;display:flex;flex-direction:column;opacity:0;transition:opacity .35s}
+#room.on{opacity:1}
+#roomCv{flex:1;min-height:0;width:100%;display:block;cursor:pointer}
+#roomSub{position:absolute;left:0;right:0;bottom:calc(78px + env(safe-area-inset-bottom) + var(--inapp-bot,0px));padding:10px 16px 12px;background:linear-gradient(transparent,rgba(0,0,0,.85) 35%);min-height:4.2em;pointer-events:none}
+#roomSub .them{display:block;color:#f4f4f0;font-weight:700;font-size:clamp(14px,4vw,17px);line-height:1.45}
+#roomSub .me{display:block;margin-top:4px;color:#a9c4d6;font-size:clamp(13px,3.6vw,15px);line-height:1.45}
+#roomBar{display:flex;gap:10px;padding:10px 10px calc(10px + env(safe-area-inset-bottom) + var(--inapp-bot,0px));background:#020306}
+#roomBar button{flex:1;height:58px;border-radius:12px;font-size:17px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px}
+#bExpel{background:#3a1512;color:#f2d6cf;border:1px solid #6e2a22}
+#bExpel[disabled]{opacity:.35}
+#bFront{background:var(--paper);color:#2a2620;box-shadow:0 4px 0 rgba(0,0,0,.5)}
+@media (max-height:640px){#roomBar button{height:50px}#roomSub{bottom:calc(70px + env(safe-area-inset-bottom) + var(--inapp-bot,0px))}}
 #bMute2{width:40px;height:44px;display:flex;align-items:center;justify-content:center;color:#9b978d}
 #unit{flex:1;min-height:0;display:flex;flex-direction:column;background:linear-gradient(#ebe9e2,#d6d3c9);border-radius:16px;padding:12px 12px 10px;box-shadow:inset 0 1px 0 #fff,0 14px 40px rgba(0,0,0,.6);color:var(--ink)}
 #scrBox{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
@@ -203,7 +219,8 @@ body.shake{animation:bshake .09s linear infinite}
   <div class="wrap">
     <div id="top">
       <button id="bRoster" aria-label="roster"><svg class="i" viewBox="0 0 24 24"><path d="M7 3h10v18H7z"/><path d="M10 7h4M10 11h4M10 15h4"/><circle cx="12" cy="3" r="1.4" fill="#a3362c" stroke="none"/></svg><span id="bRosterT"></span></button>
-      <div id="strip" role="button" aria-label="inside"></div>
+      <button id="bTurn" disabled><svg class="i" viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1-.5 6"/><path d="M4 3.5V9h5.5"/></svg><span id="bTurnT"></span></button>
+      <div id="strip" aria-label="inside"></div>
       <button id="bMute2" aria-label="sound"><svg class="i" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="xx" d="M16 9.5l5 5M21 9.5l-5 5" style="display:none"/></svg></button>
     </div>
     <div id="unit">
@@ -221,6 +238,11 @@ body.shake{animation:bshake .09s linear infinite}
       <button id="bOpen"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10.5" rx="1.5"/><path d="M8 10.5V7a4 4 0 0 1 7.6-1.7"/><path d="M12 14.5v3"/></svg><span id="bOpenT"></span></button>
       <button id="bHang"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 13.5c5-4.4 12-4.4 17 0l-1.6 3-3.4-.9-.4-2.6a9 9 0 0 0-6.2 0l-.4 2.6-3.4.9z"/></svg><span id="bHangT"></span></button>
     </div>
+  </div>
+  <div id="room" hidden>
+    <canvas id="roomCv" width="480" height="720"></canvas>
+    <div id="roomSub"><span class="them" id="rsThem"></span><span class="me" id="rsMe"></span></div>
+    <div id="roomBar"><button id="bExpel"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h9"/></svg><span id="bExpelT"></span></button><button id="bFront"><svg class="i" viewBox="0 0 24 24"><path d="M20 9a8 8 0 1 0 .5 6"/><path d="M20 3.5V9h-5.5"/></svg><span id="bFrontT"></span></button></div>
   </div>
 </main>
 

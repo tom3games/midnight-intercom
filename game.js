@@ -70,6 +70,8 @@
     $('cTalkT').textContent = t.bTalk; $('cHandT').textContent = t.bHand; $('cLightT').textContent = t.bLight; $('cPeepT').textContent = t.bPeep; $('cChatT').textContent = t.bChat
     for (const k of Lg.TOPICS) $('cT_' + k + 'T').textContent = t.tpc[k]
     $('cBackT').textContent = t.bBack; $('inSkip').textContent = t.skip; $('inHint').textContent = t.tapNext
+    $('bTurnT').textContent = t.bTurn; $('bFrontT').textContent = t.bFront; $('bExpelT').textContent = t.bExpel
+    if (room.on && S) showLines()
     $('bOpenT').textContent = t.bOpen; $('bHangT').textContent = t.bHang; $('bRosterT').textContent = t.bRoster
     $('rosterH').textContent = t.rosterH
     $('howH').textContent = t.how; $('howClose').textContent = t.close; $('bAgain').textContent = t.again
@@ -397,6 +399,7 @@
     ui.lungeAt = ui.sc && ui.sc.type === 'lunge' ? 9000 + Math.random() * 7000 : 0
     Snd.play('bell', { vol: 0.85, jitter: 0 })
     setSub('', '')
+    if (room.on && !room.atk) { $('rsMe').textContent = tx().turnBell; $('bTurn').classList.remove('cue') }
     renderStrip()
     await wait(900); if (my !== token) return
     ui.busy = false; setChecks(true)
@@ -534,10 +537,12 @@
   async function afterVisit(v, act) {
     if (act !== 'open') await outside(v)
     const ev = Lg.afterVisit(S)
-    await wait(900 + Math.random() * 900)
+    await wait(600)
     if (ev.length) { Snd.play('inStep', { vol: 0.45, dest: 'muf' }); await wait(700); Snd.play('thud', { vol: 0.5, dest: 'muf' }); await flicker(); await wait(500) }
     if (S.i === S.knockAfter) await knockScene()
-    await wait(600 + Math.random() * 900)
+    if (S.ended) return
+    if (!(await gap())) return
+    if (S.ended) return
     if (S.i + 1 >= S.list.length) return finish()
     const nv = Lg.next(S); visit(nv)
   }
@@ -556,9 +561,189 @@
     await flicker(); ui.view = 'idle'; await wait(500)
   }
 
+  // ---------- 振り返る（後ろの部屋。入れた人がそこに立っている） ----------
+  const room = { on: false, sel: null, RW: 480, RH: 720, atk: null, fade: null, busy: false, lay: [], seen: 0, lines: {}, last: false }
+  const rcv = $('roomCv'), rx = rcv.getContext('2d'), rfx = document.createElement('canvas'), rfxx = rfx.getContext('2d')
+  window.__room = room
+  function canTurn() { return scr === 'vPlay' && !!S && !S.ended && !room.on && ui.tut < 0 && !starting && (ui.gap || (!!V && !ui.busy && !ui.decided)) }
+  function fitRoom() {
+    const w = rcv.clientWidth || innerWidth, h = rcv.clientHeight || innerHeight
+    room.RW = Math.round(Math.max(360, Math.min(900, w))); room.RH = Math.round(room.RW * h / w)
+    if (rcv.width !== room.RW) rcv.width = room.RW
+    if (rcv.height !== room.RH) rcv.height = room.RH
+    if (rfx.width !== room.RW || rfx.height !== room.RH) { rfx.width = room.RW; rfx.height = room.RH }
+  }
+  const BACK = [0.22, 0.78, 0.5, 0.36, 0.64]
+  // 最後に入れた人が一番近く（すぐ後ろ）に立つ。ほかの人は奥。人間は2回目からソファの高さに座る。変な生命体は見るたびに近づく
+  function roomLayout() {
+    const RW = room.RW, RH = room.RH
+    const ppl = S.inside.slice().sort((a, b) => b.at - a.at)
+    if (room.atk) { const k = ppl.indexOf(room.atk.q); if (k > 0) { ppl.splice(k, 1); ppl.unshift(room.atk.q) } }
+    return ppl.map((q, k) => {
+      const im = IMG[q.pid], ar = im && im.naturalWidth ? im.naturalHeight / im.naturalWidth : 1.07, tall = ar > 1.3
+      let w, bottom, cx
+      if (k === 0) { w = tall ? Math.min(RW * 0.62, RH * 0.82 / ar) : Math.min(RW * 0.98, RH * 0.7 / ar); bottom = RH * (tall ? 1.0 : 1.04); cx = RW * 0.54 }
+      else {
+        w = RW * (tall ? 0.2 : 0.3); bottom = RH * 0.6; cx = RW * BACK[(k - 1) % BACK.length]
+        if (!q.creature && q.looks > 1) bottom += w * ar * 0.1
+        if (q.creature && q.odd) { const g = 1 + Math.min(4, q.looks) * 0.13; w *= g; bottom += RH * 0.05 * Math.min(4, q.looks) }
+      }
+      const h = w * ar
+      return { q, x: cx - w / 2, y: bottom - h, w, h, near: k === 0 }
+    })
+  }
+  // 食べられた跡: 上半身が無く、胴の下だけが暗がりに残る。床に黒い溜まり（直接の描写はしない）
+  function drawRemains(x, e, k) {
+    const RW = room.RW, RH = room.RH, im = IMG[e.pid]; if (!im) return
+    const cx = RW * [0.3, 0.72, 0.5][k % 3], fy = RH * (0.74 + (k % 2) * 0.05), w = RW * 0.34, ar = im.naturalHeight / im.naturalWidth, h = w * ar
+    x.fillStyle = 'rgba(48,4,8,.8)'; x.beginPath(); x.ellipse(cx, fy, w * 0.62, w * 0.12, 0, 0, 7); x.fill()
+    x.save(); x.beginPath()
+    const top = fy - h * 0.3
+    x.moveTo(cx - w / 2, fy); for (let i = 0; i <= 10; i++) x.lineTo(cx - w / 2 + w * i / 10, top + ((i * 37 + e.uid * 13) % 11) * h * 0.012); x.lineTo(cx + w / 2, fy); x.closePath(); x.clip()
+    x.drawImage(im, cx - w / 2, fy - h * 0.98, w, h)
+    x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(2,4,8,.8)'; x.fillRect(cx - w, top - 10, w * 2, h)
+    x.restore()
+    x.fillStyle = 'rgba(30,2,5,.85)'; x.beginPath(); x.ellipse(cx, top + h * 0.02, w * 0.42, w * 0.05, 0, 0, 7); x.fill()
+  }
+  function stainAt(x, q, R) {
+    const e = EYE(q.pid), D = (e[2] - e[0]) * R.w, cx = R.x + R.w * (e[0] + e[2]) / 2, cy = R.y + R.h * e[1]
+    x.fillStyle = 'rgba(58,4,10,.78)'
+    if (q.creature) { const my = cy + D * 1.0; for (const [ox, oy, r] of [[0, 0, .32], [-.22, .12, .18], [.2, .16, .2], [.05, .32, .14]]) { x.beginPath(); x.ellipse(cx + ox * D, my + oy * D, r * D, r * D * 0.7, 0, 0, 7); x.fill() } }
+    else { const sy = R.y + R.h * 0.82; for (const [ox, oy, r] of [[-.3, 0, .4], [-.1, .2, .25]]) { x.beginPath(); x.ellipse(cx + ox * D, sy + oy * D, r * D, r * D * .6, 0, 0, 7); x.fill() } }
+  }
+  function drawRoom(t) {
+    const x = rx, RW = room.RW, RH = room.RH
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'
+    if (room.atk && room.atk.lunge) { scareFrame(x, RW, RH, t, { pid: room.atk.q.pid, t0: room.atk.lunge, tilt: room.atk.tilt }); return }
+    x.fillStyle = '#020306'; x.fillRect(0, 0, RW, RH)
+    if (IMG.bg_living) cover(x, IMG.bg_living, RW, RH)
+    x.fillStyle = 'rgba(0,3,10,.5)'; x.fillRect(0, 0, RW, RH)
+    S.eaten.forEach((e, k) => drawRemains(x, e, k))
+    const lay = room.lay = roomLayout()
+    for (let k = lay.length - 1; k >= 0; k--) {
+      const L = lay[k], q = L.q, still = q.creature, sel = room.sel === q.uid
+      rfxx.setTransform(1, 0, 0, 1, 0, 0); rfxx.globalCompositeOperation = 'source-over'; rfxx.clearRect(0, 0, RW, RH)
+      const R = { x: L.x + (!q.creature ? Math.sin(t / 1000 * 38 + q.uid) * L.w * 0.004 : 0), y: L.y, w: L.w, h: L.h }
+      const blink = !q.creature && ((t + q.uid * 777) % 3300) < 130
+      if (room.fade && room.fade.uid === q.uid) rfxx.globalAlpha = Math.max(0, 1 - (t - room.fade.t0) / 800)
+      drawPerson(rfxx, q.pid, R, t, still, blink, false, false)
+      rfxx.globalAlpha = 1
+      if (q.stain) stainAt(rfxx, q, R)
+      rfxx.globalCompositeOperation = 'source-atop'
+      rfxx.fillStyle = `rgba(0,4,12,${(L.near ? 0.42 : 0.62) - (sel ? 0.16 : 0)})`; rfxx.fillRect(0, 0, RW, RH)
+      rfxx.fillStyle = 'rgba(60,90,140,.12)'; rfxx.fillRect(0, 0, RW, RH)
+      x.drawImage(rfx, 0, 0)
+    }
+    x.globalAlpha = 0.1; x.imageSmoothingEnabled = false; x.drawImage(noise[(t / 60 | 0) % 4], 0, 0, RW, RH); x.imageSmoothingEnabled = true; x.globalAlpha = 1
+    const g = x.createRadialGradient(RW / 2, RH * 0.45, RH * 0.25, RW / 2, RH * 0.45, RH * 0.8); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.75)'); x.fillStyle = g; x.fillRect(0, 0, RW, RH)
+  }
+  const pickR = a => a[Math.floor(Math.random() * a.length)]
+  // 振り返った時の台詞（入れた人）と、主人公の心の声。同じ回の間は変わらない
+  function roomLines(q) {
+    const t = tx(), key = (q ? q.uid : 'x') + ':' + room.look + ':' + lang
+    if (room.lines[key]) return room.lines[key]
+    let them = '', me
+    if (!q) me = S.eaten.length ? t.innerBody : t.innerEmpty
+    else {
+      const p = Lg.P(q.pid), scared = S.eaten.some(e => e.at >= S.i - 1)
+      if (p.child) them = pickR(t.childH)
+      else if (q.creature) them = q.ate && Math.random() < 0.5 ? pickR(t.fullC) : scared && Math.random() < 0.5 ? pickR(t.scaredH) : Math.random() < 0.5 ? pickR(t.thanksC) : pickR(t.thanksH)
+      else them = scared ? pickR(t.scaredH) : pickR(t.thanksH)
+      me = q.stain ? (q.creature ? t.innerStain : t.innerStainH) : q.odd ? pickR(t.innerOdd) : pickR(t.innerH)
+      if (room.newBody && !room.bodyShown) { me = t.innerBody + ' ' + me; room.bodyShown = true }
+    }
+    return (room.lines[key] = [them, me])
+  }
+  function showLines() {
+    const q = S.inside.find(x => x.uid === room.sel) || null
+    const [a, b] = roomLines(q)
+    $('rsThem').textContent = a; $('rsMe').textContent = b
+    $('bExpel').disabled = !q || room.busy || !!room.atk
+  }
+  async function turn() {
+    if (!canTurn()) return
+    room.on = true; ui.turned = true; room.atk = null; room.fade = null; room.busy = false; room.look = (room.look || 0) + 1
+    room.newBody = S.eaten.length > room.seen; room.bodyShown = false; room.seen = S.eaten.length
+    fitRoom(); $('room').hidden = false; void $('room').offsetWidth; $('room').classList.add('on'); fitRoom()
+    Snd.play('inStep', { vol: 0.4 })
+    const r = Lg.look(S)
+    if (r && r.attack) return attack(r.attack)
+    const lay = roomLayout(); room.sel = lay.length ? lay[0].q.uid : null
+    showLines()
+  }
+  function closeRoom() { room.on = false; ui.turned = false; room.atk = null; room.fade = null; $('room').classList.remove('on'); $('room').hidden = true }
+  async function front() {
+    if (!room.on || room.atk || room.busy) return
+    $('room').classList.remove('on'); room.busy = true; await wait(250); room.busy = false; closeRoom()
+  }
+  // 腹をすかせた生命体を見た。すぐか、少し間を置いて飛びかかる。直前は音を消す
+  async function attack(q) {
+    token++; S.ended = true; ui.busy = true; setChecks(false); chatMode(false); V = null; ui.gap = false
+    Snd.duck(0.02, 4); bed(false)
+    room.atk = { q, delay: Math.random() < 0.5 ? 350 : 1300 + Math.random() * 900, tilt: (Math.random() - 0.5) * 0.4 }
+    room.sel = q.uid; $('rsThem').textContent = ''; $('rsMe').textContent = ''; $('bExpel').disabled = true; $('bFront').disabled = true
+    await wait(room.atk.delay)
+    room.atk.lunge = clk.t; window.__scares.push('behind')
+    Snd.play('stlong', { vol: 0.85, jitter: 0 }); Snd.play('thud', { vol: 0.85, jitter: 0 }); document.body.classList.add('shake')
+    await wait(1100); document.body.classList.remove('shake')
+    const d = $('dark'); d.style.opacity = 1; await wait(900)
+    closeRoom(); $('bFront').disabled = false; d.style.opacity = 0
+    $('roster').hidden = true
+    showEnd('behind')
+  }
+  async function expelSel() {
+    if (!room.on || room.busy || room.atk) return
+    const q = S.inside.find(x => x.uid === room.sel); if (!q) return
+    room.busy = true; $('bExpel').disabled = true
+    const t = tx(), p = Lg.P(q.pid)
+    $('rsThem').textContent = q.creature ? t.expelC : t.expelH; $('rsMe').textContent = ''
+    Snd.play('unlock', { vol: 0.8 })
+    room.fade = { uid: q.uid, t0: clk.t }
+    await wait(1000); if (!room.on) return
+    Lg.expel(S, q.uid); room.fade = null; renderStrip()
+    Snd.play('close', { vol: 0.75 })
+    await wait(600)
+    if (!q.creature && Math.random() < 0.75) { if (p.sex === 'c') Snd.play('child', { vol: 0.8, dest: 'muf' }); else Snd.play('scr_' + p.sex, { vol: 0.5, dest: 'muf', jitter: 0 }); await wait(500); Snd.play('thud', { vol: 0.45, dest: 'muf' }) }
+    else Snd.play('away', { vol: 0.35, dest: 'muf' })
+    await wait(700)
+    room.busy = false
+    const lay = roomLayout(); room.sel = lay.length ? lay[0].q.uid : null
+    showLines()
+  }
+  rcv.addEventListener('click', e => {
+    if (!room.on || room.atk || room.busy) return
+    const r = rcv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * room.RW, py = (e.clientY - r.top) / r.height * room.RH
+    // 奥の人を先に当てる（手前の人は大きいので最後）
+    const hit = room.lay.slice(1).find(L => px > L.x + L.w * 0.15 && px < L.x + L.w * 0.85 && py > L.y && py < L.y + L.h) || (room.lay[0] && px > room.lay[0].x && px < room.lay[0].x + room.lay[0].w && py > room.lay[0].y ? room.lay[0] : null)
+    if (hit && hit.q.uid !== room.sel) { room.sel = hit.q.uid; showLines() }
+  })
+  $('bTurn').onclick = () => turn(); $('bFront').onclick = () => front(); $('bExpel').onclick = () => expelSel()
+
+  // 訪問と訪問の間の静かな時間。後ろの部屋で物音がする。見ていない間に、腹をすかせた生命体が中の人を食べる
+  async function gap() {
+    ui.gap = true; Lg.gapStart(S)
+    if (room.on) { const r = Lg.look(S); if (r && r.attack) { attack(r.attack); return false } }
+    const len = (CFG.gap[0] + Math.random() * (CFG.gap[1] - CFG.gap[0])) * 1000
+    const eatAt = len * (0.4 + Math.random() * 0.35), noiseAt = Math.random() < 0.5 ? len * (0.15 + Math.random() * 0.7) : -1
+    let el = 0, ate = false, noised = false
+    const cue = () => { const b = $('bTurn'); b.classList.add('cue'); setTimeout(() => b.classList.remove('cue'), 3500) }
+    while (el < len) {
+      await wait(250); el += 250
+      if (S.ended) return false
+      if (!ate && el >= eatAt) {
+        ate = true
+        if (!room.on) { const ev = Lg.eat(S); if (ev.length) { window.__eats = (window.__eats || 0) + ev.length; Snd.play('thud', { vol: 0.5, dest: 'muf' }); Snd.play('inStep', { vol: 0.35, dest: 'muf', delay: 0.35 }); renderStrip(); cue() } }
+      }
+      if (!noised && noiseAt >= 0 && el >= noiseAt) { noised = true; if (!room.on) { Snd.play(Math.random() < 0.5 ? 'inStep' : 'thud', { vol: 0.3, dest: 'muf' }); cue() } }
+    }
+    ui.gap = false
+    return true
+  }
+
   // ---------- 終わり: 5時半の停電 ----------
   async function finish() {
     if (S.ended) return; S.ended = true
+    if (room.on) closeRoom(); ui.gap = false
     token++; V = null; ui.busy = true; setChecks(false); chatMode(false); ui.stay = false
     const end = Lg.ending(S); setSub('', '')
     // 停電。音が全部消え、モニターが家の中のカメラに切り替わる
@@ -671,6 +856,7 @@
       const seed = +qs.get('seed') || (Date.now() % 1e9)
       const tutorial = !store.get('mi_tut', 0) && qs.get('tut') !== '0'
       S = Lg.newNight(seed, { tutorial }); ui.clockFix = ''; ui.fin = null; ui.scare = null
+      closeRoom(); ui.gap = false; room.seen = 0; room.lines = {}; room.look = 0; window.__eats = 0
       window.__scares = []
       window.TM && TM.start && TM.start()
       ui.view = 'idle'; ui.tut = -1; setSub('', ''); setChecks(false); chatMode(false)
@@ -713,6 +899,8 @@
   addEventListener('keydown', e => {
     if (scr !== 'vPlay') return
     const k = e.key.toLowerCase()
+    if (k === 't' || k === 'b') { if (room.on) front(); else turn(); return }
+    if (room.on) { if (k === 'x') expelSel(); return }
     if (k === '1') check('talk'); else if (k === '2') check('palm'); else if (k === '3') check('light'); else if (k === '4') check('peep'); else if (k === '5') chatMode($('barChat').hidden)
     else if (k === 'z' || k === ' ') $('scr').click(); else if (k === 'o') decide('open'); else if (k === 'h') decide('hang')
     else if (k === 'r') $('bRoster').click(); else if (k === 'escape') { $('roster').hidden = true }
@@ -750,7 +938,7 @@
           if (ui.pat < 4 && ui.hurried === 1) { ui.hurried = 2; Snd.play('knock', { vol: 0.8 }) }
           if (ui.pat <= 0) decide('timeout')
           // 急に顔が出る（のぞき穴・停電とは別の1回）
-          if (ui.sc && ui.sc.type === 'lunge' && !ui.sc.done && ui.callT > ui.lungeAt && ui.pat > 10 && !ui.scare && ui.view === 'cam') scare('mon', ui.sc)
+          if (ui.sc && ui.sc.type === 'lunge' && !ui.sc.done && ui.callT > ui.lungeAt && ui.pat > 10 && !ui.scare && ui.view === 'cam' && !room.on) scare('mon', ui.sc)
         }
         if (t > ui.blinkAt) { ui.blinkOn = 1; if (t > ui.blinkAt + 140) { ui.blinkOn = 0; ui.blinkAt = t + 2200 + Math.random() * 2600 } }
         if (V && Lg.shows(V, 'glitch') && ui.view === 'cam') {
@@ -759,6 +947,8 @@
       }
       drawMon(t)
       if (peepOn && V) drawPeep(t)
+      if (room.on) { fitRoom(); drawRoom(t) }
+      const can = canTurn(); if (can !== room.last) { room.last = can; $('bTurn').disabled = !can }
     }
   }
 
@@ -777,7 +967,7 @@
   window.mi = {
     get S() { return S }, get V() { return V }, ui, clk, Lg,
     dbg: { pause(b = true) { clk.paused = b }, step(ms) { step(ms) }, speed(x) { clk.speed = x } },
-    start, check, chat, decide, finish, outside, lang: () => lang,
+    start, check, chat, decide, finish, outside, turn, front, expelSel, room, canTurn, lang: () => lang,
     rect(id) { const r = $(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } },
   }
 })()

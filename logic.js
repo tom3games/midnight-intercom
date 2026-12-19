@@ -66,7 +66,7 @@
     const pool = shuffle(r, [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => i !== stayAt && i !== dopAt && i !== revAt))
     const types = shuffle(r, ['peep', 'lunge', 'idle'])
     const scares = [{ at: pool[0], type: types[0] }, { at: pool[1], type: types[1] }]
-    return { seed, r, list, i: -1, inside: [], refused: [], lostH: 0, everC: 0, knockAfter, stayAt, dopAt, revAt, scares, dopDone: false, revDone: false, events: [], log: [], over: null, lastChat: '' }
+    return { seed, r, list, i: -1, inside: [], refused: [], lostH: 0, everC: 0, knockAfter, stayAt, dopAt, revAt, scares, dopDone: false, revDone: false, events: [], log: [], over: null, lastChat: '', eaten: [], expelled: [], caught: [], dead: null }
   }
 
   function revenant(s) {
@@ -99,13 +99,59 @@
     s.log.push({ i: s.i, pid: v.pid, creature: v.creature, act })
     if (act === 'open') {
       if (s.inside.length >= CFG.cap) return false
-      s.inside.push({ uid: v.uid, pid: v.pid, creature: v.creature, doppel: !!v.doppel })
-      if (v.creature) s.everC++
+      const q = { uid: v.uid, pid: v.pid, creature: v.creature, doppel: !!v.doppel, looks: 0, at: s.i }
+      // 生命体は k 人ぶん後から腹をすかせる（0 なら入ってすぐ）。人間は自分のくせで「変に見える」夜がある
+      if (v.creature) { const x = s.r(); q.ripeAt = s.i + (x < CFG.ripe0 ? 0 : x < CFG.ripe0 + CFG.ripe1 ? 1 : 2); q.odd = s.r() < CFG.roomOddC; s.everC++ }
+      else q.odd = s.r() < CFG.roomOddH
+      s.inside.push(q)
     } else {
       s.refused.push({ pid: v.pid, uid: v.uid })
       if (!v.creature && s.inside.length < CFG.cap) s.lostH++
     }
     return true
+  }
+
+  // ---------- 振り返る（家の中） ----------
+  // 腹をすかせている生命体（今の間）
+  function hungry(s) { return s.inside.filter(q => q.creature && s.i >= q.ripeAt) }
+  // 待ち時間の始まり。この間に食べる生命体を決めておく
+  function gapStart(s) { s.gapI = s.i; s.caught = [] }
+  // 振り返った。腹をすかせた生命体がいれば襲われる（人間がいなければ必ず・いればたまに）。襲われなければ、その間は食べない
+  function look(s) {
+    for (const q of hungry(s)) {
+      if (s.caught.includes(q.uid)) continue
+      const humans = s.inside.some(h => !h.creature)
+      if (!humans || s.r() < CFG.attackP) { s.dead = q.uid; return { attack: q } }
+      s.caught.push(q.uid)
+    }
+    for (const q of s.inside) q.looks++
+    return null
+  }
+  // 見ていない間に食べる。食べられた人は家の中から消え、見捨てた数に入る
+  function eat(s) {
+    const out = []
+    for (const q of hungry(s)) {
+      if (s.caught.includes(q.uid)) continue
+      const hs = s.inside.filter(h => !h.creature)
+      if (!hs.length) continue
+      const vic = hs[Math.floor(s.r() * hs.length)]
+      s.inside.splice(s.inside.indexOf(vic), 1)
+      s.eaten.push({ pid: vic.pid, uid: vic.uid, by: q.uid, at: s.i }); s.lostH++
+      q.ate = (q.ate || 0) + 1; q.ripeAt = s.i + CFG.sated
+      // 残った人の様子: 食べた方は口元が汚れて見えやすい。そばの人間も服が汚れて見えることがある
+      q.stain = s.r() < CFG.stainC
+      for (const h of s.inside) if (!h.creature && !h.stain) h.stain = s.r() < CFG.stainH
+      out.push({ vic, by: q })
+    }
+    return out
+  }
+  // 振り返った時に追い出す。人間を追い出すと見捨てた数に入る
+  function expel(s, uid) {
+    const k = s.inside.findIndex(q => q.uid === uid); if (k < 0) return null
+    const q = s.inside.splice(k, 1)[0]
+    s.refused.push({ pid: q.pid, uid: q.uid, expelled: true }); s.expelled.push(q)
+    if (!q.creature) s.lostH++
+    return q
   }
 
   // 1人ぶんが終わった後、家の中の物音（中の人の正体とは関係なく起きる）
@@ -120,6 +166,7 @@
 
   function ending(s) {
     const { H, C } = count(s)
+    if (s.dead != null) return 'behind'
     if (C >= 2) return 'swarm'
     if (C === 1) return 'erode'
     if (H === 0) return 'alone'
@@ -131,6 +178,6 @@
 
   function shows(v, t) { return v.tells.includes(t) || (v.odd || []).includes(t) }
 
-  const api = { TELLS, TOPICS, rng, roster, newNight, next, decide, afterVisit, revealOrder, ending, count, shows, P }
+  const api = { hungry, gapStart, look, eat, expel, TELLS, TOPICS, rng, roster, newNight, next, decide, afterVisit, revealOrder, ending, count, shows, P }
   if (typeof module !== 'undefined') module.exports = api; else root.Logic = api
 })(typeof window !== 'undefined' ? window : globalThis, typeof CFG !== 'undefined' ? { CFG, PEOPLE, FILLER } : null)

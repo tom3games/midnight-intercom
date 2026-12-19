@@ -55,7 +55,7 @@ const visible = (p, id) => p.evaluate(id => !document.getElementById(id).hidden,
 async function playNight(p, how, seed, speed = 10) {
   await p.evaluate(() => { try { localStorage.setItem('mi_tut', '1'); localStorage.setItem('mi_intro', '1') } catch (e) {} })
   await p.goto(URL0 + `?seed=${seed}&tut=0&intro=0`); await until(p, () => window.__miReady)
-  await p.click('#bStart'); await p.evaluate(s => mi.dbg.speed(s), speed)
+  await p.click('#bStart'); await p.evaluate(s => { mi.dbg.speed(s); window.__t0 = mi.clk.t }, speed)
   const seen = []
   for (let n = 0; n < 900; n++) {
     const st = await p.evaluate(() => ({ end: !document.getElementById('vEnd').hidden, v: mi.V && { uid: mi.V.uid, c: mi.V.creature }, busy: mi.ui.busy, dec: mi.ui.decided, full: mi.S && mi.S.inside.length >= 6 }))
@@ -69,7 +69,7 @@ async function playNight(p, how, seed, speed = 10) {
     await p.waitForTimeout(50)
   }
   await until(p, () => !document.getElementById('vEnd').hidden, 90000)
-  return p.evaluate(() => ({ end: mi.S.end, H: mi.Lg.count(mi.S).H, lost: mi.S.lostH, sc: window.__scares.slice() }))
+  return p.evaluate(() => ({ end: mi.S.end, H: mi.Lg.count(mi.S).H, lost: mi.S.lostH, sc: window.__scares.slice(), min: +((mi.clk.t - window.__t0) / 60000).toFixed(1), eaten: mi.S.eaten.length }))
 }
 
 const browser = await chromium.launch(MUTE_LAUNCH)
@@ -96,18 +96,18 @@ await t('テレビの速報: 押すと次へ・4秒ほどで自動で次へ', as
   await p.waitForTimeout(4700); const c = await p.textContent('#tvL1')
   expect(a !== b && b !== c, [a, b, c].join('/'))
 })
-await t('遊び方: 確かめ方の表が7行・閉じられる', async () => {
+await t('遊び方: 確かめ方の表が8行（振り返るを含む）・閉じられる', async () => {
   await p.click('#bHow'); const n = await p.$$eval('#howBody tr', r => r.length); await p.click('#howClose')
-  expect(n === 7 && !(await visible(p, 'how')), n)
+  expect(n === 8 && !(await visible(p, 'how')), n)
 })
 
 // ---- 導入のひとりごと ----
-await t('導入: 「出る」を押すと、ひとりごとが先に流れ、終わってからインターホンの画面になる（初回は飛ばせない・日英韓で8行）', async () => {
+await t('導入: 「出る」を押すと、ひとりごとが先に流れ、終わってからインターホンの画面になる（初回は飛ばせない・日英韓で9行）', async () => {
   await p.click('#bStart'); await p.waitForTimeout(500)
   const a = await p.evaluate(() => ({ intro: !document.getElementById('vIntro').hidden, play: !document.getElementById('vPlay').hidden, skip: !document.getElementById('inSkip').hidden, tx: document.getElementById('inTx').textContent }))
   expect(a.intro && !a.play && !a.skip && a.tx.length > 8, JSON.stringify(a))
   const lines = await p.evaluate(() => ['ja', 'en', 'ko'].map(l => T[l].intro.length))
-  expect(lines.every(n => n === 8), JSON.stringify(lines))
+  expect(lines.every(n => n === 9), JSON.stringify(lines))
   await p.evaluate(() => mi.dbg.speed(1))
   const texts = new Set(); let playWhileIntro = false
   for (let k = 0; k < 40; k++) {
@@ -252,6 +252,117 @@ await t('待たせすぎると帰る（満員でない人間なら見捨てた�
   expect(after.last === 'timeout' && after.lost === before.lost + (before.h && !before.full ? 1 : 0), JSON.stringify({ before, after }))
 })
 
+// ---- 振り返る（後ろの部屋）----
+async function fresh(q, seed, extra = '') {
+  await q.evaluate(() => { try { localStorage.setItem('mi_tut', '1'); localStorage.setItem('mi_intro', '1') } catch (e) {} })
+  await q.goto(URL0 + `?seed=${seed}&tut=0&intro=0` + extra); await until(q, () => window.__miReady)
+  await q.click('#bStart'); await q.evaluate(() => mi.dbg.speed(6)); await until(q, () => mi.V && !mi.ui.busy && !mi.ui.decided, 20000)
+}
+// 今の訪問者を人間か生命体にして入れ、待ち時間が始まるまで進める
+async function admit(q, creature, ripeNow = false) {
+  await until(q, () => mi.V && !mi.ui.busy && !mi.ui.decided && !mi.room.on, 40000)
+  await q.evaluate(c => { mi.V.creature = c; if (!c) mi.V.tells = [] }, creature)
+  const n = await q.evaluate(() => mi.S.inside.length)
+  await q.click('#bOpen'); await q.waitForFunction(n => mi.S.inside.length > n, n, { timeout: 10000 })
+  await q.evaluate(r => { const x = mi.S.inside[mi.S.inside.length - 1]; if (x.creature) x.ripeAt = r ? mi.S.i : 99; x.odd = false }, ripeNow)
+  await until(q, () => mi.ui.gap, 30000)
+}
+const pq = await open(browser)
+await t('振り返る: 遊びの画面に「振り返る」ボタン（アイコンつき・日英韓）。案内中は押せない', async () => {
+  const r = await pq.evaluate(() => ({ ic: !!document.querySelector('#bTurn svg'), l: ['ja', 'en', 'ko'].map(l => T[l].bTurn) }))
+  expect(r.ic && r.l.every(s => s && s.length > 1), JSON.stringify(r))
+  await pq.evaluate(() => { try { localStorage.removeItem('mi_tut'); localStorage.setItem('mi_intro', '1') } catch (e) {} })
+  await pq.goto(URL0 + '?seed=5&intro=0'); await until(pq, () => window.__miReady); await pq.click('#bStart')
+  await until(pq, () => mi.ui.tut === 0, 15000); await pq.waitForTimeout(200)
+  expect(await pq.evaluate(() => document.getElementById('bTurn').disabled), '案内中に押せる')
+  return r.l
+})
+await t('訪問は続けて鳴らない: 次の呼び鈴まで静かな時間（7〜11秒）があり、その間は振り返れる', async () => {
+  await fresh(pq, 31)
+  await pq.evaluate(() => mi.dbg.speed(1))
+  await admit(pq, false)
+  const t0 = await pq.evaluate(() => mi.clk.t); await pq.waitForTimeout(150)
+  const en = await pq.evaluate(() => !document.getElementById('bTurn').disabled)
+  await pq.evaluate(() => mi.dbg.speed(4))
+  await until(pq, () => !mi.ui.gap, 30000)
+  const ms = await pq.evaluate(t0 => mi.clk.t - t0, t0)
+  expect(en && ms >= 6500 && ms <= 11800, JSON.stringify({ en, ms })); return Math.round(ms / 100) / 10 + '秒'
+})
+await t('振り返ると、さっき入れた人が一番手前に立ち、震えながらお礼を言う。心の声も出る。前を向くと戻る', async () => {
+  await fresh(pq, 41); await admit(pq, false); await admit(pq, false)
+  await pq.evaluate(() => mi.dbg.speed(1)); await pq.click('#bTurn'); await pq.waitForTimeout(500)
+  const r = await pq.evaluate(() => {
+    const last = mi.S.inside.reduce((a, b) => b.at > a.at ? b : a)
+    return { on: !document.getElementById('room').hidden, near: mi.room.lay[0] && mi.room.lay[0].q.uid === last.uid, sel: mi.room.sel === last.uid, them: document.getElementById('rsThem').textContent, me: document.getElementById('rsMe').textContent, n: mi.room.lay.length }
+  })
+  const ok = r.on && r.near && r.sel && r.n === 2 && r.them.length > 2 && /^（/.test(r.me)
+  const thanks = await pq.evaluate(t => T.ja.thanksH.concat(T.ja.scaredH, T.ja.childH).includes(t), r.them)
+  await pq.screenshot({ path: `${ROOT}/shots/room-390-human.png` })
+  await pq.click('#bFront'); await pq.waitForTimeout(500)
+  const off = await pq.evaluate(() => document.getElementById('room').hidden)
+  expect(ok && thanks && off, JSON.stringify(r)); return r.them + ' / ' + r.me
+})
+await t('振り返っている間に呼び鈴が鳴ると「インターホンが鳴っている」が出て、通話の時間は減り続ける', async () => {
+  await fresh(pq, 43); await admit(pq, false)
+  await pq.click('#bTurn'); await until(pq, () => mi.V && !mi.ui.busy, 30000)
+  const a = await pq.evaluate(() => ({ me: document.getElementById('rsMe').textContent, pat: mi.ui.pat }))
+  await pq.waitForTimeout(800)
+  const b = await pq.evaluate(() => mi.ui.pat)
+  await pq.click('#bFront')
+  expect(/鳴っている/.test(a.me) && b < a.pat, JSON.stringify({ a, b }))
+})
+await t('腹をすかせた生命体と二人きりで振り返ると、急に飛びかかられて夜が終わる（結末「振り返ると、そこにいた」）', async () => {
+  await fresh(pq, 47); await admit(pq, true, true)
+  await pq.evaluate(() => mi.dbg.speed(1)); await pq.click('#bTurn')
+  await until(pq, () => mi.room.atk && mi.room.atk.lunge, 4000)
+  await pq.screenshot({ path: `${ROOT}/shots/room-390-attack.png` })
+  await until(pq, () => !document.getElementById('vEnd').hidden, 8000)
+  const r = await pq.evaluate(() => ({ end: mi.S.end, h: document.getElementById('eH').textContent, sc: window.__scares.slice(), room: document.getElementById('room').hidden, got: JSON.parse(localStorage.getItem('mi_ends') || '[]') }))
+  expect(r.end === 'behind' && r.sc.includes('behind') && r.room && r.got.includes('behind') && /振り返る/.test(r.h), JSON.stringify(r)); return r.h
+})
+await t('見ていない間に、生命体が中の人を食べる: 人数が減り、振り返ると上半身の無い跡と、食べた方の口元の汚れ', async () => {
+  await fresh(pq, 53); await admit(pq, false); await admit(pq, false)
+  await admit(pq, true, true)
+  await pq.evaluate(() => { const c = mi.S.inside.find(x => x.creature); c.uid === c.uid })
+  await pq.evaluate(() => mi.dbg.speed(4))
+  await until(pq, () => mi.S.eaten.length > 0, 30000)
+  const r = await pq.evaluate(() => ({ inside: mi.S.inside.length, strip: document.querySelectorAll('#strip .s canvas').length, lost: mi.S.lostH, eats: window.__eats }))
+  // 食べた直後は腹がふくれている。振り返っても襲われない
+  await until(pq, () => mi.V && !mi.ui.busy, 30000)
+  await pq.evaluate(() => { const c = mi.S.inside.find(x => x.creature); c.stain = true; mi.dbg.speed(1) })
+  await pq.click('#bTurn'); await pq.waitForTimeout(500)
+  const c = await pq.evaluate(() => mi.S.inside.find(x => x.creature).uid)
+  const me1 = await pq.evaluate(() => document.getElementById('rsMe').textContent)
+  await pq.evaluate(uid => { mi.room.sel = uid }, c); await pq.evaluate(() => { const L = mi.room.lay.find(l => l.q.creature); const cv = document.getElementById('roomCv').getBoundingClientRect(); window.__pt = { x: cv.left + (L.x + L.w / 2) / mi.room.RW * cv.width, y: cv.top + (L.y + L.h * 0.35) / mi.room.RH * cv.height } })
+  await pq.evaluate(() => { mi.room.sel = null }); const pt = await pq.evaluate(() => window.__pt); await pq.mouse.click(pt.x, pt.y); await pq.waitForTimeout(200)
+  const me2 = await pq.evaluate(() => ({ sel: mi.room.sel, me: document.getElementById('rsMe').textContent }))
+  await pq.screenshot({ path: `${ROOT}/shots/room-390-eaten.png` })
+  await pq.click('#bFront')
+  expect(r.inside === 2 && r.strip === 2 && r.lost >= 1 && /さっきまで/.test(me1) && me2.sel === c && /口のまわり/.test(me2.me) && !pq.errs.length, JSON.stringify({ r, me1, me2, e: pq.errs }))
+  return me1 + ' / ' + me2.me
+})
+await t('振り返ってその場で追い出せる: 人間なら見捨てた数に入る（外で悲鳴）・生命体なら数は増えない', async () => {
+  await fresh(pq, 59); await admit(pq, false); await admit(pq, true)
+  await pq.click('#bTurn'); await pq.waitForTimeout(400)
+  const c = await pq.evaluate(() => ({ uid: mi.S.inside.find(x => x.creature).uid, h: mi.S.inside.find(x => !x.creature).uid, lost: mi.S.lostH }))
+  await pq.evaluate(u => { mi.room.sel = u }, c.uid); await pq.click('#bExpel'); await until(pq, () => !mi.room.busy, 10000)
+  const a = await pq.evaluate(() => ({ n: mi.S.inside.length, lost: mi.S.lostH }))
+  await pq.evaluate(u => { mi.room.sel = u }, c.h); await pq.click('#bExpel'); await until(pq, () => !mi.room.busy, 10000)
+  const b = await pq.evaluate(() => ({ n: mi.S.inside.length, lost: mi.S.lostH, ref: mi.S.refused.filter(r => r.expelled).length, me: document.getElementById('rsMe').textContent, dis: document.getElementById('bExpel').disabled }))
+  await pq.click('#bFront')
+  expect(a.n === 1 && a.lost === c.lost && b.n === 0 && b.lost === c.lost + 1 && b.ref === 2 && b.dis, JSON.stringify({ c, a, b }))
+})
+await t('sim: 振り返り方で「毎回」「一度も振り返らない」のどちらも一番にならない・追い出し放題は全滅', async () => {
+  const out = await new Promise(ok => { const c = spawn(process.execPath, ['sim.mjs', '600'], { cwd: ROOT }); let s = ''; c.stdout.on('data', d => s += d); c.on('close', () => ok(s)) })
+  const blk = out.split('--- 振り返り方（玄関は 人の速さ')[1].split('---')[0]
+  const g = name => +new RegExp(name + '[　 ]*生還 +(\\d+)%').exec(blk)[1]
+  const r = { never: g('振り返らない'), always: g('毎回振り返る_変なら追い出す'), noise: g('物音の後だけ_変なら追い出す'), all: g('見たら全員追い出す') }
+  const best = Math.max(...Object.values(r))
+  expect(r.never < best && r.always < best && r.all < 10, JSON.stringify(r)); return r
+})
+await t('エラーなし（振り返り）', async () => { expect(pq.errs.length === 0, pq.errs.slice(0, 3).join('|')) })
+await pq.close()
+
 // ---- 1夜を通す ----
 const nights = {}
 for (const [how, want, name] of [['hang', ['alone'], '全部切る'], ['open', ['swarm', 'erode'], '全部開ける'], ['wait', ['alone'], '何もしない']]) {
@@ -270,7 +381,7 @@ await t('全部断った夜: 山場は外から玄関を破られる（家の中
 })
 for (const seed of [11, 22, 33]) {
   await t(`1夜の通し: 正体で決めて開ける(seed ${seed}) → 生還`, async () => {
-    const r = await playNight(p, 'smart', seed); expect(['perfect', 'full', 'enough'].includes(r.end), JSON.stringify(r)); return { end: r.end, sc: r.sc.join(',') }
+    const r = await playNight(p, 'smart', seed); expect(['perfect', 'full', 'enough'].includes(r.end), JSON.stringify(r)); return { end: r.end, min: r.min, sc: r.sc.join(',') }
   })
 }
 await t('結果: 他の訪問者の名前（正体）を出さない・エンディングの記録が増える', async () => {
@@ -304,9 +415,9 @@ await t('断った顔が戻ってくる: 断った人がいれば、夜のうち
   })
   expect(!r.bad && r.rev >= r.n - 5, JSON.stringify(r)); return r
 })
-await t('追い出す仕組みは無い（家の中の一覧・追い出しボタンが無い）', async () => {
-  const r = await p.evaluate(() => ({ living: !!document.getElementById('living'), expel: typeof mi.expel, replace: typeof mi.Lg.expel }))
-  expect(!r.living && r.expel === 'undefined' && r.replace === 'undefined', JSON.stringify(r))
+await t('家の中の一覧は無い（追い出しは振り返った画面の中だけ）', async () => {
+  const r = await p.evaluate(() => ({ living: !!document.getElementById('living'), inRoom: !!document.querySelector('#room #bExpel'), outside: document.querySelectorAll('#bExpel').length }))
+  expect(!r.living && r.inRoom && r.outside === 1, JSON.stringify(r))
 })
 await t('音: 呼び鈴を鳴らした（回数で見る）・実際は無音', async () => {
   const r = await p.evaluate(() => ({ bell: (window.__miSnd().bell || 0), mute: window.__muteOk() }))
@@ -316,7 +427,7 @@ await t('エラーなし（通し全体）', async () => { expect(p.errs.length 
 await p.close()
 
 // ---- 画面の大きさ × 言語 ----
-const SIZES = [[360, 640, 'small'], [390, 844, 'phone'], [430, 932, 'big'], [1440, 900, 'pc']]
+const SIZES = [[360, 640, 'small'], [375, 553, 'low'], [390, 844, 'phone'], [430, 932, 'big'], [1440, 900, 'pc']]
 for (const lang of ['ja', 'en', 'ko']) for (const [w, h, name] of SIZES) {
   if (lang !== 'ja' && name !== 'small') continue
   const q = await open(browser, { viewport: { width: w, height: h } }, `?lang=${lang}&seed=4&tut=0&intro=0`)
@@ -325,6 +436,8 @@ for (const lang of ['ja', 'en', 'ko']) for (const [w, h, name] of SIZES) {
   await q.click('#bStart'); await q.evaluate(() => mi.dbg.speed(6)); await until(q, () => mi.V && !mi.ui.busy, 10000)
   await q.evaluate(() => mi.dbg.speed(1)); await q.waitForTimeout(300)
   views.play = await fit(q); const bt = await btnText(q); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-play.png` })
+  await q.click('#bTurn'); await q.waitForTimeout(450); views.room = await fit(q); bt.push(...await btnText(q)); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-room.png` })
+  await q.click('#bFront'); await q.waitForTimeout(350)
   await q.click('#bRoster'); await q.waitForTimeout(200); await q.screenshot({ path: `${ROOT}/shots/fit-${lang}-${name}-roster.png` })
   const rost = await q.evaluate(() => { const i = document.querySelector('#roster .in'); return { sh: i.scrollHeight, ch: i.clientHeight } }); await q.click('#rosterX')
   await q.evaluate(() => { mi.dbg.speed(30); mi.finish() }); await until(q, () => !document.getElementById('vEnd').hidden, 40000); await q.waitForTimeout(400)
