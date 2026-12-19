@@ -1,18 +1,22 @@
 // 深夜のインターホン: 人物・名簿・文言（日英韓）。数は原文の初期案（ideas/horror-intercom-and-super.md 2-4）
 const CFG = {
-  visitors: 10, creatures: 2, cap: 6, minRescue: 3,
+  visitors: 10, creatures: 3, cap: 6, minRescue: 3,
   maxLost: 3,               // 人間を帰した数がこれに届くと、外の生命体が増えて朝までに玄関を破る
   patience: [36, 44],       // 通話が自動で切れるまでの秒（人ごとにばらつく。雑談の時間を含む）
   checkCost: 3,             // 確かめる操作1回で余計に減る秒
   chatCost: 1,            // 雑談1回で余計に減る秒
-  chatOddC: 0.45, chatOddH: 0.10,   // 雑談の答えが変になる確率（生命体・人間）
+  chatOddT: 0.6, chatOddN: 0.06,   // 雑談の答えがずれる確率（「話がずれる」兆候あり・なし。人間も化け物も同じ）
+  glitchH: 0.1, glitchC: 0.3,       // 映像の乱れ（雨・電波。決め手にならない雑音）
   gap: [7, 11],             // 訪問と訪問の間の静かな時間（秒）。振り返って家の中を見る時間
   ripe0: 0.2, ripe1: 0.45,  // 入れた生命体が腹をすかせるまで: 0人後 20%・1人後 45%・残り2人後
   sated: 2,                 // 食べた後、次に腹をすかせるまでの人数
-  attackP: 0.55,            // 腹をすかせた生命体を振り返って見た時に襲われる確率（家に人間がいる時。いなければ必ず）
+  attackP: 0.6,             // 腹をすかせた生命体を振り返って見た時に襲われる確率（家に人間がいる時。いなければ必ず）
   roomOddH: 0.15,           // 人間が振り返った時に変に見える確率
   roomOddC: 0.6,            // 生命体（まだ食べていない）が変に見える確率
   stainC: 0.85, stainH: 0.15,  // 食べられた後、食べた生命体の口元が汚れて見える確率・そばの人間の服が汚れて見える確率
+  signH: [0.5, 0.38, 0.12],  // 人間の兆候の数 0/1/2 の割合（くせのある人は別にくせ）
+  signC: [0.1, 0.3, 0.4, 0.2], // 化け物の兆候の数 0/1/2/3 の割合
+  reasonP: 0.85,            // 人間の兆候に理由がある確率（無い時は雑談でも説明が出ない）
   home: [4, 8],             // 自分の家の住所（4丁目8番）
 }
 
@@ -199,7 +203,7 @@ Object.assign(T.ja, {
   rule: ['人は家に入れる（3人以上）', '化けた物は入れない', '断った人は、外に残る', '振り返ると、入れた人の様子が見られる'],
   howRows: [
     ['画面を押す', '拡大', 'まばたきするか・息で肩が動くか'],
-    ['通話', '名前と住所を聞く', '名簿と合うか'],
+    ['雑談', '名前と住所・家族・仕事・出来事', '名簿と合うか・兆候の理由を話すか'],
     ['雑談', '話をする（4つまで）', '答えが変にずれないか'],
     ['手', '手のひらを見せてもらう', '指の数・手のしわ'],
     ['玄関灯', '明かりをつける', '目が光らないか'],
@@ -207,12 +211,12 @@ Object.assign(T.ja, {
     ['見ているだけ', '映像', '画面が裂けるように乱れないか'],
     ['振り返る', '後ろの部屋を見る', '入れた人の様子・誰か減っていないか'],
   ],
-  howNote: '人にも1つくらい変な所はある。話すのも確かめるのも、通話が切れるまでの時間を使う。断った人は外に残る。5時半に停電する。',
-  tut: ['画面を押すと拡大', '通話で名前と住所を聞く', '名簿で答えを探す', '開けるか、切るか'],
+  howNote: '人間にも、目の充血・顔色・爪の汚れ・話のずれは出る。人間なら理由がある（雑談で話すことがある）。理由の付かない兆候が重なるほど怪しい。断った人は外に残る。5時半に停電する。',
+  tut: ['画面を押すと拡大', '雑談で名前と住所を聞く', '名簿で答えを探す', '開けるか、切るか'],
   endH: { perfect: '全員を見分けて朝を迎えた', full: 'みんなで朝を迎えた', enough: 'なんとか朝を迎えた', erode: '暗闇で、一人が振り向いた', swarm: '暗闇で、全員が振り向いた', alone: '誰も助けなかった夜', spread: '外の何かが、玄関を破った', behind: '振り返ると、そこにいた' },
   endL: { perfect: '一人も取りこぼさず、一人も化け物を入れなかった。', full: '一人だけ、外に残した。朝は来た。', enough: '見捨てた数はあるが、助けた数は足りた。', erode: '停電のカメラの中で、その人だけが、こちらを向いた。', swarm: '暗闇の中、家の中の何人もが同時にこちらを向いた。', alone: '誰も入れなかった。扉を叩く音が、四方から聞こえる。', spread: '見捨てた人の数だけ、外の何かが増えた。玄関が、壊れる。', behind: '入れた人のひとりが、すぐ後ろに立っていた。もう、人の顔をしていなかった。' },
-  bChat: '雑談', bBack: '戻る', tpc: { what: '出来事', family: '家族', like: '好きな物', out: '外の様子' },
-  chatQ: { what: 'なにがあったんですか？', family: 'ご家族は？', like: '好きな物は何ですか？', out: '外は、どんな様子ですか？' },
+  bChat: '雑談', bBack: '戻る', tpc: { name: '名前と住所', family: '家族', job: '仕事', what: '出来事', out: '外の様子' },
+  chatQ: { name: 'お名前と、ご住所は？', what: 'なにがあったんですか？', family: 'ご家族は？', job: 'お仕事は？', out: '外は、どんな様子ですか？' },
   vagueC: '……はい。……そうです。', vagueH: 'ごめんなさい、頭が回らなくて……', revLine: 'どうして、開けてくれなかったの……？',
   bTurn: '振り返る', bFront: '前を向く', bExpel: '追い出す',
   thanksH: ['あ、ありがとう、ございます……', '本当に……助かりました……', 'ここ……あったかい、ですね……', 'ごめんなさい、震えが、止まらなくて……'],
@@ -226,14 +230,17 @@ Object.assign(T.ja, {
   innerBody: '（……さっきまで、あそこに人がいた）', innerEmpty: '（誰もいない。……静かすぎる）',
   turnBell: '（インターホンが鳴っている）', expelH: 'え……どうして……？　お願い、外は……！', expelC: '……そう。',
   skip: '飛ばす', tapNext: 'タップで次へ',
-  intro: ['……テレビで言ってた。人に化けた何かが、町にいるって。', '逃げ遅れた人が、うちを訪ねてくるらしい。入れてあげないと。', 'でも、その中に、化け物が混じってる。', 'まばたき。息。映像の乱れ。よく見れば、きっと分かる。', '名前と住所を聞いて、名簿と合わせよう。話をして、ぼろを出させてもいい。ただ、待たせすぎると帰ってしまう。', '断った人が外でどうなるかは……考えたくない。', '一度断ったのに、また来る顔があったら。それは……', '入れた人は、後ろの部屋にいる。ときどき振り返って、様子を見よう。', '……鳴った。'],
+  intro: ['……テレビで言ってた。人に化けた何かが、町にいるって。', '逃げ遅れた人が、うちを訪ねてくるらしい。入れてあげないと。', 'でも、その中に、化け物が混じってる。', '目が赤い。顔色が悪い。爪が黒い。話がずれる。化け物はそういう所があるらしい。……でも、怖い思いをした人なら、誰だってそうなる。', '話しかけて、名前と住所、家族や仕事を聞こう。名簿と見比べて、変な所に理由があるか確かめる。手を見せてもらうのもいい。化け物は手がおかしいらしい。待たせすぎると帰ってしまう。', '断った人が外でどうなるかは……考えたくない。', '一度断ったのに、また来る顔があったら。それは……', '入れた人は、後ろの部屋にいる。ときどき振り返って、様子を見よう。', '……鳴った。'],
   outA: ['サイレンが、ずっと遠くで鳴ってます', 'さっきまで、人の叫び声が…', 'どの家も電気が消えてました', '犬が一匹も、吠えてないんです'],
+  jobA: j => `仕事は……${j}です`, childJob: '……わかんない',
+  palmQ: '（指は……何本ある？　爪は？）', palmFour: '（指が……4本しかない）', palmNails: '（爪が真っ黒だ。泥……？）', palmOk: '（ふつうの手だ）',
+  innerEyes: '（目が真っ赤だ）', innerPale: '（顔が、紙みたいに白い）',
 })
 Object.assign(T.en, {
   rule: ['Let people in (3 or more)', 'Keep the copies out', 'Those you turn away stay outside', 'Look back to check on the people inside'],
   howRows: [
     ['Tap the screen', 'Zoom', 'Do they blink? Do the shoulders breathe?'],
-    ['Talk', 'Ask name and address', 'Does it match the list?'],
+    ['Chat', 'Name, address, family, job, events', 'Matches the list? Do they explain the odd signs?'],
     ['Chat', 'Small talk (up to 4)', 'Do the answers drift?'],
     ['Hand', 'Ask to see a palm', 'Number of fingers, palm lines'],
     ['Light', 'Turn on the porch light', 'Do the eyes shine?'],
@@ -241,12 +248,12 @@ Object.assign(T.en, {
     ['Just watch', 'The video', 'Does the picture tear?'],
     ['Look back', 'Check the room behind', 'How the people inside look. Is anyone missing?'],
   ],
-  howNote: 'People can have one odd thing too. Talking and checking both eat the time before the call cuts off. Those you refuse stay outside. The power cuts at 5:30.',
-  tut: ['Tap the screen to zoom', 'Talk: ask name and address', 'Check the answer on the list', 'Open, or hang up'],
+  howNote: 'Humans can have red eyes, pale skin, dirty nails or wander in their talk too. A human has a reason (they may tell you in a chat). The more unexplained signs, the more suspicious. Those you refuse stay outside. The power cuts at 5:30.',
+  tut: ['Tap the screen to zoom', 'Chat: ask name and address', 'Check the answer on the list', 'Open, or hang up'],
   endH: { perfect: 'You saw through them all', full: 'Morning, together', enough: 'You made it to morning', erode: 'In the dark, one of them turned', swarm: 'In the dark, all of them turned', alone: 'You helped no one', spread: 'Something outside broke in', behind: 'It was right behind you' },
   endL: { perfect: 'Nobody left behind, nothing let in.', full: 'One person stayed outside. Morning came.', enough: 'You turned some away, but saved enough.', erode: 'On the blackout camera, only that one faced you.', swarm: 'In the dark, several of them turned at once.', alone: 'You let no one in. Knocking, from every side.', spread: 'For each person you turned away, something outside multiplied. The door gives.', behind: 'One of the people you let in stood right behind you. It no longer wore a human face.' },
-  bChat: 'Chat', bBack: 'Back', tpc: { what: 'Events', family: 'Family', like: 'Likes', out: 'Outside' },
-  chatQ: { what: 'What happened?', family: 'Do you have family?', like: 'What do you like?', out: 'How is it outside?' },
+  bChat: 'Chat', bBack: 'Back', tpc: { name: 'Name', family: 'Family', job: 'Job', what: 'Events', out: 'Outside' },
+  chatQ: { name: 'Your name and address?', what: 'What happened?', family: 'Do you have family?', job: 'What do you do?', out: 'How is it outside?' },
   vagueC: '……Yes. ……That is so.', vagueH: 'Sorry, my head is spinning…', revLine: 'Why didn\'t you open the door…?',
   bTurn: 'Look back', bFront: 'Face the door', bExpel: 'Send out',
   thanksH: ['Th-thank you… thank you…', 'Really… you saved me…', 'It\'s… so warm in here…', 'Sorry, I can\'t stop shaking…'],
@@ -260,14 +267,17 @@ Object.assign(T.en, {
   innerBody: '(…Someone was standing there a moment ago.)', innerEmpty: '(No one. …Too quiet.)',
   turnBell: '(The intercom is ringing.)', expelH: 'What… why…? Please, not outside…!', expelC: '…I see.',
   skip: 'Skip', tapNext: 'Tap to continue',
-  intro: ['…The TV said it. Something wearing human faces is in town.', 'People who couldn\'t escape may come knocking. I have to let them in.', 'But some of them are not people.', 'Blinking. Breathing. A tear in the picture. If I look closely, I will know.', 'Ask the name and address, check the list. Talk to them, let them slip. But keep them waiting too long and they leave.', 'What happens to those I turn away… I don\'t want to think about it.', 'If a face I already refused comes back again… that is…', 'The people I let in will be in the room behind me. I should look back now and then.', '…It rang.'],
+  intro: ['…The TV said it. Something wearing human faces is in town.', 'People who couldn\'t escape may come knocking. I have to let them in.', 'But some of them are not people.', 'Red eyes. Pale skin. Black nails. Talk that drifts. They say the copies have those. …But anyone who just ran for their life might look like that.', 'Chat with them. Name, address, family, work. Compare with the list and see if the odd things have a reason. Ask to see their hand too: the copies have wrong hands. Keep them waiting too long and they leave.', 'What happens to those I turn away… I don\'t want to think about it.', 'If a face I already refused comes back again… that is…', 'The people I let in will be in the room behind me. I should look back now and then.', '…It rang.'],
   outA: ['Sirens keep sounding far away', 'Until a minute ago, people were screaming…', 'Every house has its lights off', 'Not a single dog is barking'],
+  jobA: j => `I'm… ${j}.`, childJob: '…I don\'t know',
+  palmQ: '(How many fingers…? The nails?)', palmFour: '(Only… four fingers.)', palmNails: '(The nails are black. Mud…?)', palmOk: '(An ordinary hand.)',
+  innerEyes: '(Their eyes are bright red.)', innerPale: '(Their face is white as paper.)',
 })
 Object.assign(T.ko, {
   rule: ['사람은 집에 들인다 (3명 이상)', '변한 것은 들이지 않는다', '거절한 사람은 밖에 남는다', '뒤돌아보면 들인 사람의 모습을 볼 수 있다'],
   howRows: [
     ['화면 누르기', '확대', '눈을 깜빡이는가·숨에 어깨가 움직이는가'],
-    ['통화', '이름과 주소 묻기', '명부와 맞는가'],
+    ['잡담', '이름과 주소・가족・직업・일', '명부와 맞는가・이상한 점의 이유를 말하는가'],
     ['잡담', '이야기하기 (4번까지)', '대답이 어긋나지 않는가'],
     ['손', '손바닥 보여 달라기', '손가락 수·손금'],
     ['현관등', '불 켜기', '눈이 빛나지 않는가'],
@@ -275,12 +285,12 @@ Object.assign(T.ko, {
     ['보기만', '영상', '화면이 찢어지듯 흐트러지지 않는가'],
     ['뒤돌아보기', '뒤쪽 방을 본다', '들인 사람의 모습・누가 사라지지 않았나'],
   ],
-  howNote: '사람도 이상한 점이 하나쯤은 있다. 이야기하는 것도 확인하는 것도 통화가 끊길 때까지의 시간을 쓴다. 거절한 사람은 밖에 남는다. 5시 반에 정전된다.',
-  tut: ['화면을 누르면 확대', '통화로 이름과 주소 묻기', '명부에서 답 찾기', '열까, 끊을까'],
+  howNote: '사람도 눈 충혈・안색・손톱의 때・말이 어긋나는 일은 있다. 사람이라면 이유가 있다 (잡담에서 말할 때가 있다). 이유 없는 징후가 겹칠수록 수상하다. 거절한 사람은 밖에 남는다. 5시 반에 정전된다.',
+  tut: ['화면을 누르면 확대', '잡담으로 이름과 주소 묻기', '명부에서 답 찾기', '열까, 끊을까'],
   endH: { perfect: '전부 간파하고 아침을 맞았다', full: '모두 함께 아침을', enough: '간신히 아침을 맞았다', erode: '어둠 속에서 한 명이 돌아봤다', swarm: '어둠 속에서 모두가 돌아봤다', alone: '아무도 돕지 않은 밤', spread: '밖의 무언가가 현관을 부쉈다', behind: '돌아보니, 거기 있었다' },
   endL: { perfect: '한 명도 놓치지 않았고, 괴물도 들이지 않았다.', full: '한 명만 밖에 남겼다. 아침은 왔다.', enough: '외면한 사람도 있지만, 구한 수는 충분했다.', erode: '정전 카메라 속에서 그 사람만 이쪽을 향했다.', swarm: '어둠 속에서 집 안의 여럿이 동시에 이쪽을 향했다.', alone: '아무도 들이지 않았다. 문 두드리는 소리가 사방에서 들린다.', spread: '외면한 사람 수만큼 밖의 무언가가 늘었다. 현관이 무너진다.', behind: '들인 사람 중 하나가 바로 뒤에 서 있었다. 더 이상 사람의 얼굴이 아니었다.' },
-  bChat: '잡담', bBack: '뒤로', tpc: { what: '일', family: '가족', like: '좋아하는 것', out: '바깥' },
-  chatQ: { what: '무슨 일이 있었어요?', family: '가족은요?', like: '좋아하는 게 뭐예요?', out: '바깥은 어떤가요?' },
+  bChat: '잡담', bBack: '뒤로', tpc: { name: '이름・주소', family: '가족', job: '직업', what: '일', out: '바깥' },
+  chatQ: { name: '성함과 주소는요?', what: '무슨 일이 있었어요?', family: '가족은요?', job: '무슨 일 하세요?', out: '바깥은 어떤가요?' },
   vagueC: '……네. ……그렇습니다.', vagueH: '미안해요, 머리가 안 돌아가서……', revLine: '왜 문을 안 열어 줬어……?',
   bTurn: '뒤돌아보기', bFront: '앞을 보기', bExpel: '내보내기',
   thanksH: ['고, 고맙습니다……', '정말……살았어요……', '여기……따뜻하네요……', '미안해요, 떨림이 안 멈춰서……'],
@@ -294,7 +304,46 @@ Object.assign(T.ko, {
   innerBody: '(……방금 전까지 저기에 사람이 있었다)', innerEmpty: '(아무도 없다. ……너무 조용하다)',
   turnBell: '(인터폰이 울리고 있다)', expelH: '네……왜요……? 제발, 밖은……!', expelC: '……그래.',
   skip: '건너뛰기', tapNext: '탭하면 다음',
-  intro: ['……TV에서 그랬어. 사람으로 변한 무언가가 동네에 있다고.', '대피 못 한 사람들이 우리 집을 찾아올 수 있대. 들여보내 줘야 해.', '그런데 그 속에 괴물이 섞여 있어.', '눈 깜빡임. 숨. 영상의 흐트러짐. 잘 보면 분명 알 수 있어.', '이름과 주소를 묻고 명부와 맞춰 보자. 이야기를 걸어 꼬리를 잡아도 돼. 다만 너무 기다리게 하면 가 버려.', '거절한 사람이 밖에서 어떻게 될지는……생각하고 싶지 않아.', '한 번 거절했는데 또 찾아오는 얼굴이 있다면. 그건……', '들인 사람들은 뒤쪽 방에 있어. 가끔 뒤돌아서 살펴보자.', '……울렸다.'],
+  intro: ['……TV에서 그랬어. 사람으로 변한 무언가가 동네에 있다고.', '대피 못 한 사람들이 우리 집을 찾아올 수 있대. 들여보내 줘야 해.', '그런데 그 속에 괴물이 섞여 있어.', '충혈된 눈. 나쁜 안색. 검은 손톱. 어긋나는 말. 괴물은 그렇대. ……하지만 무서운 일을 겪은 사람이라면 누구나 그럴 수 있어.', '말을 걸어서 이름과 주소, 가족과 직업을 묻자. 명부와 비교하고, 이상한 점에 이유가 있는지 확인해. 손을 보여 달라고 해도 좋아. 괴물은 손이 이상하대. 너무 기다리게 하면 가 버려.', '거절한 사람이 밖에서 어떻게 될지는……생각하고 싶지 않아.', '한 번 거절했는데 또 찾아오는 얼굴이 있다면. 그건……', '들인 사람들은 뒤쪽 방에 있어. 가끔 뒤돌아서 살펴보자.', '……울렸다.'],
   outA: ['사이렌이 계속 멀리서 울려요', '아까까지 사람들 비명이…', '집마다 불이 꺼져 있었어요', '개가 한 마리도 안 짖어요'],
+  jobA: j => `일은……${j}입니다`, childJob: '……몰라',
+  palmQ: '(손가락이……몇 개지? 손톱은?)', palmFour: '(손가락이……4개뿐이다)', palmNails: '(손톱이 새까맣다. 진흙……?)', palmOk: '(평범한 손이다)',
+  innerEyes: '(눈이 새빨갛다)', innerPale: '(얼굴이 종이처럼 하얗다)',
 })
-if (typeof module !== 'undefined') module.exports = { CFG, PEOPLE, FILLER, T, ODD_TALK, OK_TALK, ENDINGS, GOOD }
+// 名簿の家族と仕事（雑談の「家族」「仕事」の答えと見比べる）
+const INFO = {
+  p_office: { f: 'alone', fam: ['一人暮らし', 'Lives alone', '혼자 삶'], job: ['会社員', 'an office worker', '회사원'] },
+  p_carpenter: { f: 'kids', fam: ['妻・娘2人', 'Wife, 2 daughters', '아내・딸 둘'], job: ['大工（指が4本）', 'a carpenter (4 fingers)', '목수 (손가락 4개)'], jobA: ['大工', 'a carpenter', '목수'] },
+  p_granny: { f: 'grand', fam: ['孫のひなたと2人', 'With granddaughter Hinata', '손녀 히나타와 둘'], job: ['年金暮らし', 'retired', '연금 생활'] },
+  p_student: { f: 'alone', fam: ['一人暮らし', 'Lives alone', '혼자 삶'], job: ['大学生', 'a college student', '대학생'] },
+  p_roomwear: { f: 'parent', fam: ['母と2人', 'With her mother', '어머니와 둘'], job: ['デザイナー', 'a designer', '디자이너'] },
+  p_drunk: { f: 'couple', fam: ['妻と2人', 'With his wife', '아내와 둘'], job: ['営業', 'a salesman', '영업사원'] },
+  p_nurse: { f: 'couple', fam: ['夫と2人', 'With her husband', '남편과 둘'], job: ['看護師', 'a nurse', '간호사'] },
+  p_courier: { f: 'kids', fam: ['妻・子ども2人', 'Wife, 2 kids', '아내・아이 둘'], job: ['配達員', 'a delivery driver', '택배 기사'] },
+  p_middle: { f: 'parent', fam: ['母と2人', 'With his mother', '어머니와 둘'], job: ['中学生', 'a middle schooler', '중학생'] },
+  p_whitedress: { f: 'sibling', fam: ['妹と2人', 'With her younger sister', '여동생과 둘'], job: ['美容師', 'a hairdresser', '미용사'] },
+  p_police: { f: 'couple', fam: ['妻と2人', 'With his wife', '아내와 둘'], job: ['警察官', 'a police officer', '경찰관'] },
+  p_grandpa: { f: 'alone', fam: ['一人暮らし（孫は遠方）', 'Lives alone (grandkids far away)', '혼자 삶 (손주는 멀리)'], job: ['元郵便局員', 'a retired postman', '전 우체국 직원'] },
+  p_clerk: { f: 'sibling', fam: ['弟と2人', 'With her younger brother', '남동생과 둘'], job: ['コンビニ店員', 'a convenience store clerk', '편의점 직원'] },
+  p_mother: { f: 'kids', fam: ['夫・娘の3人', 'Husband, daughter', '남편・딸'], job: ['スーパーのパート', 'a supermarket part-timer', '마트 파트타이머'] },
+  p_cook: { f: 'kids', fam: ['妻・息子', 'Wife, son', '아내・아들'], job: ['料理人', 'a cook', '요리사'] },
+  p_hsgirl: { f: 'parents', fam: ['両親・兄', 'Parents, older brother', '부모님・오빠'], job: ['高校生', 'a high schooler', '고등학생'] },
+  p_jogger: { f: 'alone', fam: ['一人暮らし', 'Lives alone', '혼자 삶'], job: ['エンジニア', 'an engineer', '엔지니어'] },
+  p_youngsm: { f: 'alone', fam: ['一人暮らし', 'Lives alone', '혼자 삶'], job: ['銀行員', 'a bank clerk', '은행원'] },
+  p_paperman: { f: 'couple', fam: ['妻と2人', 'With his wife', '아내와 둘'], job: ['新聞配達', 'a newspaper deliveryman', '신문 배달원'] },
+  p_tourist: { f: 'away', fam: ['旅行者（妻は米国）', 'Traveler (wife in the US)', '여행자 (아내는 미국)'], job: ['旅行者', 'a traveler', '여행자'] },
+  p_child: { f: 'grand', fam: ['小林さんの孫', 'Kobayashi\'s granddaughter', '고바야시 씨 손녀'], job: ['', '', ''] },
+}
+const FILLER_INFO = [['夫婦2人', 'Couple', '부부'], ['一人暮らし', 'Lives alone', '혼자 삶'], ['4人家族', 'Family of 4', '4인 가족'], ['母と2人', 'With mother', '어머니와 둘'], ['夫婦と犬', 'Couple and a dog', '부부와 개'], ['一人暮らし', 'Lives alone', '혼자 삶']]
+const FILLER_JOB = [['公務員', 'civil servant', '공무원'], ['会社員', 'office worker', '회사원'], ['教師', 'teacher', '교사'], ['薬剤師', 'pharmacist', '약사'], ['自営業', 'self-employed', '자영업'], ['大学院生', 'grad student', '대학원생']]
+
+// 兆候: 人間にも化け物にも出る。人間には理由があり、雑談のどこかで話す（無いこともある）。化け物は理由を言わない
+// eyes 目の充血・pale 顔色が悪い・nails 爪が黒い（手で見る）・palm 指が足りない（手で見る）・light 明かりで目が光る・talk 話がずれる
+const SIGNS = ['eyes', 'pale', 'nails', 'palm', 'light', 'talk']
+const REASON = {
+  eyes: [['ずっと泣いてて……目、ひどいでしょう', 'I\'ve been crying… my eyes must look awful.', '계속 울어서……눈이 엉망이죠'], ['二晩、寝てないんです。目が痛くて', 'I haven\'t slept in two nights. My eyes hurt.', '이틀 밤을 못 잤어요. 눈이 아파요']],
+  pale: [['寒くて……指の感覚もないんです', 'It\'s so cold… I can\'t feel my fingers.', '추워서……손가락 감각도 없어요'], ['貧血で……さっき倒れかけて', 'I\'m anemic… I almost fainted out there.', '빈혈이라……아까 쓰러질 뻔했어요']],
+  nails: [['塀を乗り越えて逃げてきたから、手が泥だらけで', 'I climbed over walls to get here. My hands are filthy.', '담을 넘어 도망쳐 와서 손이 진흙투성이예요'], ['地面を這って隠れてたんです', 'I hid by crawling along the ground.', '바닥을 기어서 숨어 있었어요']],
+}
+
+if (typeof module !== 'undefined') module.exports = { INFO, FILLER_INFO, FILLER_JOB, SIGNS, REASON, CFG, PEOPLE, FILLER, T, ODD_TALK, OK_TALK, ENDINGS, GOOD }

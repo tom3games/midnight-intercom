@@ -7,6 +7,7 @@
   let lang = qs.get('lang') || (() => { try { return localStorage.getItem('mi_lang') } catch (e) { return null } })() || (/^ko/.test(navigator.language) ? 'ko' : /^ja/.test(navigator.language) ? 'ja' : 'en')
   if (!T[lang]) lang = 'en'
   const tx = () => T[lang]
+  const LI = { ja: 0, en: 1, ko: 2 }
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v) } catch (e) { return d } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} } }
 
   // ---------- 時計（止められる・早送りできる。検証で台本どおりに進めるため） ----------
@@ -67,8 +68,8 @@
     const t = tx(); document.documentElement.lang = lang
     $('tH1').textContent = t.title1; $('tH2').textContent = t.title2; $('tSub').textContent = t.sub; $('bStartT').textContent = t.start
     $('langCode').textContent = lang.toUpperCase(); $('ldTx').textContent = t.loading
-    $('cTalkT').textContent = t.bTalk; $('cHandT').textContent = t.bHand; $('cLightT').textContent = t.bLight; $('cPeepT').textContent = t.bPeep; $('cChatT').textContent = t.bChat
-    for (const k of Lg.TOPICS) $('cT_' + k + 'T').textContent = t.tpc[k]
+    $('cHandT').textContent = t.bHand; $('cLightT').textContent = t.bLight; $('cPeepT').textContent = t.bPeep; $('cChatT').textContent = t.bChat
+    for (const k of ['name'].concat(Lg.TOPICS)) $('cT_' + k + 'T').textContent = t.tpc[k]
     $('cBackT').textContent = t.bBack; $('inSkip').textContent = t.skip; $('inHint').textContent = t.tapNext
     $('bTurnT').textContent = t.bTurn; $('bFrontT').textContent = t.bFront; $('bExpelT').textContent = t.bExpel
     if (room.on && S) showLines()
@@ -83,8 +84,10 @@
   }
   const addrLabel = a => a === 'koban' ? tx().koban : a ? tx().chome(a[0], a[1]) : ''
   function renderRoster() {
-    $('rosterList').innerHTML = Lg.roster().map(r => `<div${r.home ? ' class="home"' : ''}><b>${tx().chome(r.addr[0], r.addr[1])}</b><span>${r.home ? tx().home : r.nm[lang]}</span></div>`).join('') +
-      `<div><b>${tx().koban}</b><span>${PEOPLE.find(p => p.addr === 'koban').nm[lang]}</span></div>`
+    const li = LI[lang], inf = r => r.id ? INFO[r.id].fam[li] + '・' + INFO[r.id].job[li].replace(/^(an?) /, '') : r.fk != null ? FILLER_INFO[r.fk][li] + '・' + FILLER_JOB[r.fk][li] : ''
+    const pol = PEOPLE.find(p => p.addr === 'koban')
+    $('rosterList').innerHTML = Lg.roster().map(r => `<div${r.home ? ' class="home"' : ''}><b>${tx().chome(r.addr[0], r.addr[1])}</b><span>${r.home ? tx().home : r.nm[lang]}</span>${r.home ? '' : `<small>${inf(r)}</small>`}</div>`).join('') +
+      `<div><b>${tx().koban}</b><span>${pol.nm[lang]}</span><small>${inf({ id: pol.id })}</small></div>`
   }
   function renderEnds() {
     const got = store.get('mi_ends', [])
@@ -120,6 +123,13 @@
   const ui = { view: 'off', zoom: 0, zoomT: 0, light: 0, palm: null, pat: 0, busy: false, done: new Set(), chatDone: new Set(), leave: 0, enter: 0, off: 0, glitchAt: 0, glitchOn: 0, blinkAt: 0, blinkOn: 0, hurried: 0, crowd: null, tut: -1, scare: null, stay: false, fin: null, sc: null, clockFix: '' }
   window.__scares = []
 
+  // 泥と黒い爪（手の上の方＝指先に濃く）
+  function dirt(x, W, H) {
+    x.save(); x.globalCompositeOperation = 'multiply'
+    for (let i = 0; i < 46; i++) { const a = (i * 97 % 360) / 57.3, rr = ((i * 53) % 100) / 100, px = W * (0.2 + 0.6 * ((i * 37) % 100) / 100), py = H * (0.08 + 0.5 * rr * rr)
+      x.fillStyle = `rgba(${60 + i % 3 * 10},${42 + i % 4 * 6},30,${0.35 + (i % 5) * 0.08})`; x.beginPath(); x.ellipse(px, py, W * (0.012 + (i % 4) * 0.008), H * (0.01 + (i % 3) * 0.008), a, 0, 7); x.fill() }
+    x.restore()
+  }
   function cover(x, im, w, h, ox = 0, oy = 0) {
     const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * s, ih = im.naturalHeight * s
     x.drawImage(im, (w - iw) / 2 + ox, (h - ih) / 2 + oy, iw, ih)
@@ -132,12 +142,20 @@
   function stillFor(v) { return ui.stay || (v.creature && v.tells.includes('breath')) || (!v.creature && (v.odd || []).includes('breath')) }
   function noBlink(v) { return ui.stay || (v.creature && v.tells.includes('blink')) }
 
-  function drawPerson(x, pid, R, t, still, blinkShut, lightOn, eyeshine) {
+  function drawPerson(x, pid, R, t, still, blinkShut, lightOn, eyeshine, fx) {
     const im = IMG[pid]; if (!im) { x.fillStyle = '#101211'; x.beginPath(); x.ellipse(R.x + R.w / 2, R.y + R.h * 0.25, R.w * 0.16, R.h * 0.12, 0, 0, 7); x.fill(); x.fillRect(R.x + R.w * 0.2, R.y + R.h * 0.36, R.w * 0.6, R.h); return }
     const br = still ? 0 : Math.sin(t / 1000 * Math.PI * 2 / (ui.pat < 8 && !still ? 1.6 : 3.2))
     const dy = br * 2.4, sy = 1 + br * 0.007, dx = still ? 0 : Math.sin(t / 1000 * 0.7) * 1.4
     x.save(); x.translate(R.x + R.w / 2 + dx, R.y + R.h + dy); x.scale(1, sy); x.drawImage(im, -R.w / 2, -R.h, R.w, R.h); x.restore()
     const e = EYE(pid), ex = i => R.x + R.w * e[i] + dx, ey = i => R.y + dy + (R.h * e[i]) * sy - R.h * (sy - 1), ew = R.w * e[4]
+    if (fx && fx.pale) {   // 顔色が悪い: 顔のあたりの色を抜いて青白く
+      x.save(); x.globalCompositeOperation = 'color'; x.fillStyle = 'rgba(200,214,228,.85)'; x.beginPath(); x.ellipse((ex(0) + ex(2)) / 2, ey(1) + ew * 0.6, ew * 2.6, ew * 3.2, 0, 0, 7); x.fill(); x.restore()
+    }
+    if (fx && fx.eyes) {   // 目の充血
+      x.save(); x.globalCompositeOperation = 'multiply'; x.fillStyle = 'rgba(230,70,70,.75)'
+      for (const i of [0, 2]) { x.beginPath(); x.ellipse(ex(i), ey(i + 1), ew * 0.55, ew * 0.3, 0, 0, 7); x.fill() }
+      x.restore()
+    }
     if (blinkShut) {
       x.fillStyle = skin(pid)
       for (const i of [0, 2]) { x.beginPath(); x.ellipse(ex(i), ey(i + 1), ew * 0.62, ew * 0.38, 0, 0, 7); x.fill() }
@@ -204,6 +222,7 @@
     const lit = ui.light > 0
     if (ui.view === 'palm' && IMG[ui.palm]) {
       cover(x, IMG[ui.palm], MW, MH)
+      if (ui.nails) dirt(x, MW, MH)
     } else if (ui.view === 'crowd') {
       if (IMG.bg_porch) cover(x, IMG.bg_porch, MW, MH)
       x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, 0, MW, MH)
@@ -221,7 +240,7 @@
         if (!LgP(v).child) {
           const ox = ui.leave * (v.uid % 2 ? 1 : -1) * MW * 0.9
           x.translate(ox, 0)
-          drawPerson(x, v.pid, R, t, stillFor(v), ui.blinkOn > 0 && !noBlink(v), lit, Lg.shows(v, 'light'))
+          drawPerson(x, v.pid, R, t, stillFor(v), ui.blinkOn > 0 && !noBlink(v), lit, Lg.shows(v, 'light'), { eyes: Lg.shows(v, 'eyes'), pale: Lg.shows(v, 'pale') })
         }
         x.restore()
       }
@@ -342,14 +361,15 @@
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
   function setChecks(on) {
     const lock = ui.tut >= 0 && ui.tut < 3
-    for (const [id, k] of [['cTalk', 'talk'], ['cHand', 'palm'], ['cLight', 'light'], ['cPeep', 'peep']]) $(id).disabled = !on || ui.done.has(k) || (lock && !(ui.tut === 1 && k === 'talk'))
-    $('cChat').disabled = !on || lock || ui.chatDone.size >= 4
+    for (const [id, k] of [['cHand', 'palm'], ['cLight', 'light'], ['cPeep', 'peep']]) $(id).disabled = !on || ui.done.has(k) || lock
+    $('cChat').disabled = !on || (lock && ui.tut !== 1) || (ui.chatDone.size >= Lg.TOPICS.length && ui.done.has('talk'))
+    $('cT_name').disabled = !on || ui.done.has('talk') || (lock && ui.tut !== 1)
     for (const k of Lg.TOPICS) $('cT_' + k).disabled = !on || lock || ui.chatDone.has(k)
     $('cBack').disabled = false
     $('bHang').disabled = !on || lock
     $('bOpen').disabled = !on || (S && S.inside.length >= CFG.cap) || lock
   }
-  function chatMode(b) { $('barMain').hidden = b; $('barChat').hidden = !b }
+  function chatMode(b) { $('barMain').hidden = b; $('barChat').hidden = !b; $('bar').classList.toggle('chat', b); if (b && ui.tut === 1) tutStep(1) }
 
   function answer(v) {
     const p = LgP(v), L = lang, nm = p.nm[L]
@@ -367,17 +387,17 @@
     return OK_TALK[L](nm, addrLabel(p.addr))
   }
   // 雑談の答え。変な答え（生命体は多く・人間は少し）: 前の人の言葉をなぞる・別の話に飛ぶ・ぼんやりする
-  const LI = { ja: 0, en: 1, ko: 2 }
-  function chatLine(v, k) {
-    const idx = Lg.TOPICS.indexOf(k), li = LI[lang], p = LgP(v)
-    const base = key => key === 'out' ? tx().outA[(v.uid + 1) % 4] : CHAT[p.id][Lg.TOPICS.indexOf(key)][li]
-    const own = base(k)
-    if (!v.chatOdd[idx]) { S.lastChat = own; return own }
+    function chatLine(v, k) {
+    const idx = Lg.TOPICS.indexOf(k), li = LI[lang], p = LgP(v), t = tx(), I = INFO[p.id]
+    const base = key => key === 'out' ? t.outA[(v.uid + 1) % 4] : key === 'job' ? (p.child ? t.childJob : t.jobA((I.jobA || I.job)[li].replace(/^(an?) /, (m, a) => lang === 'en' ? a + ' ' : ''))) : CHAT[p.id][key === 'what' ? 0 : 1][li]
+    // 人間は兆候の理由を、どこかの話題で話す（化け物は話さない）
+    const why = Lg.SIGNS.filter(g => (v.odd || []).includes(g)).map(g => Lg.reason(v, g)).filter(w => w && w !== 'seen' && w.topic === k)
+    const own = why.length ? why.map(w => REASON[Lg.SIGNS.filter(g => Lg.reason(v, g) === w)[0]][w.n][li]).join(' ') : base(k)
+    if (why.length || !v.chatOdd[idx]) { S.lastChat = own; return own }
     let kind = v.chatKind[idx]
-    if (!v.creature && kind === 'echo') kind = 'shift'
     if (kind === 'echo' && S.lastChat && S.lastChat !== own) return S.lastChat
-    if (kind === 'shift') { const o = Lg.TOPICS.filter(q => q !== k)[(v.uid + idx) % 3]; return base(o) }
-    return v.creature ? tx().vagueC : tx().vagueH
+    if (kind === 'shift' || kind === 'echo') { const o = Lg.TOPICS.filter(q => q !== k && q !== 'out')[(v.uid + idx) % 2]; return base(o) }
+    return v.creature ? t.vagueC : t.vagueH
   }
   async function chat(k) {
     if (!V || ui.busy || ui.decided || ui.chatDone.has(k)) return
@@ -439,7 +459,7 @@
   async function check(k) {
     if (!V || ui.busy || ui.done.has(k) || ui.decided) return
     const v = V, my = token
-    ui.done.add(k); ui.busy = true; setChecks(false); chatMode(false)
+    ui.done.add(k); ui.busy = true; setChecks(false); if (k !== 'talk') chatMode(false)   // 名前と住所は雑談の中から聞くので、雑談の並びのまま
     if (!(ui.tut >= 0 && ui.tut <= 1)) ui.pat -= CFG.checkCost
     const p = LgP(v), t = tx()
     if (k === 'talk') {
@@ -451,10 +471,13 @@
       setSub(t.askHand, '…'); await wait(800); if (my !== token) return
       if (p.child) { setSub(t.askHand, '……'); await wait(1600) }
       else {
-        ui.palm = v.creature && v.tells.includes('palm') ? (v.palmV === 'six' ? 'h_six' : 'h_smooth') : (v.odd || []).includes('palm') ? 'h_four' : 'h_normal'
+        ui.palm = Lg.shows(v, 'palm') ? 'h_four' : 'h_normal'; ui.nails = Lg.shows(v, 'nails')
         ui.view = 'palm'; Snd.play('st', { vol: 0.18 })
-        if (p.q && ui.palm === 'h_four') setSub(t.askHand, p.q[lang])
-        await wait(2400); if (my !== token) return
+        setSub(t.palmQ, '')
+        await wait(1100); if (my !== token) return
+        const said = Lg.reason(v, 'palm') === 'seen' && p.q ? p.q[lang] : ''
+        setSub(ui.palm === 'h_four' ? t.palmFour : ui.nails ? t.palmNails : t.palmOk, said)
+        await wait(2200); if (my !== token) return
         ui.view = 'cam'
       }
     } else if (k === 'light') {
@@ -596,19 +619,22 @@
   function drawRemains(x, e, k) {
     const RW = room.RW, RH = room.RH, im = IMG[e.pid]; if (!im) return
     const cx = RW * [0.3, 0.72, 0.5][k % 3], fy = RH * (0.74 + (k % 2) * 0.05), w = RW * 0.34, ar = im.naturalHeight / im.naturalWidth, h = w * ar
-    x.fillStyle = 'rgba(48,4,8,.8)'; x.beginPath(); x.ellipse(cx, fy, w * 0.62, w * 0.12, 0, 0, 7); x.fill()
+    x.fillStyle = 'rgba(22,3,5,.85)'; x.beginPath(); x.ellipse(cx, fy, w * 0.62, w * 0.12, 0, 0, 7); x.fill()
     x.save(); x.beginPath()
     const top = fy - h * 0.3
     x.moveTo(cx - w / 2, fy); for (let i = 0; i <= 10; i++) x.lineTo(cx - w / 2 + w * i / 10, top + ((i * 37 + e.uid * 13) % 11) * h * 0.012); x.lineTo(cx + w / 2, fy); x.closePath(); x.clip()
     x.drawImage(im, cx - w / 2, fy - h * 0.98, w, h)
     x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(2,4,8,.8)'; x.fillRect(cx - w, top - 10, w * 2, h)
     x.restore()
-    x.fillStyle = 'rgba(30,2,5,.85)'; x.beginPath(); x.ellipse(cx, top + h * 0.02, w * 0.42, w * 0.05, 0, 0, 7); x.fill()
+    x.fillStyle = 'rgba(14,2,4,.9)'; x.beginPath(); x.ellipse(cx, top + h * 0.02, w * 0.42, w * 0.05, 0, 0, 7); x.fill()
   }
   function stainAt(x, q, R) {
     const e = EYE(q.pid), D = (e[2] - e[0]) * R.w, cx = R.x + R.w * (e[0] + e[2]) / 2, cy = R.y + R.h * e[1]
-    x.fillStyle = 'rgba(58,4,10,.78)'
-    if (q.creature) { const my = cy + D * 1.0; for (const [ox, oy, r] of [[0, 0, .32], [-.22, .12, .18], [.2, .16, .2], [.05, .32, .14]]) { x.beginPath(); x.ellipse(cx + ox * D, my + oy * D, r * D, r * D * 0.7, 0, 0, 7); x.fill() } }
+    x.fillStyle = 'rgba(34,4,6,.55)'
+    if (q.creature) { const my = cy + D * 1.02
+      x.save(); x.globalCompositeOperation = 'multiply'
+      for (const [ox, oy, rx, ry] of [[0, 0, .3, .07], [-.18, .05, .1, .05], [.16, .04, .12, .05], [-.08, .1, .035, .22], [.1, .09, .03, .16], [.02, .12, .025, .3]]) { x.beginPath(); x.ellipse(cx + ox * D, my + oy * D + ry * D * 0.5, rx * D, ry * D, 0, 0, 7); x.fill() }
+      x.restore() }
     else { const sy = R.y + R.h * 0.82; for (const [ox, oy, r] of [[-.3, 0, .4], [-.1, .2, .25]]) { x.beginPath(); x.ellipse(cx + ox * D, sy + oy * D, r * D, r * D * .6, 0, 0, 7); x.fill() } }
   }
   function drawRoom(t) {
@@ -626,9 +652,14 @@
       const R = { x: L.x + (!q.creature ? Math.sin(t / 1000 * 38 + q.uid) * L.w * 0.004 : 0), y: L.y, w: L.w, h: L.h }
       const blink = !q.creature && ((t + q.uid * 777) % 3300) < 130
       if (room.fade && room.fade.uid === q.uid) rfxx.globalAlpha = Math.max(0, 1 - (t - room.fade.t0) / 800)
-      drawPerson(rfxx, q.pid, R, t, still, blink, false, false)
+      drawPerson(rfxx, q.pid, R, t, still, blink, false, false, { eyes: q.signs.includes('eyes'), pale: q.signs.includes('pale') })
       rfxx.globalAlpha = 1
       if (q.stain) stainAt(rfxx, q, R)
+      // 絵の四角い背景が見えないよう、体の形の楕円でぼかして切り抜く
+      rfxx.globalCompositeOperation = 'destination-in'
+      rfxx.save(); rfxx.translate(R.x + R.w / 2, R.y + R.h * (L.near ? 0.62 : 0.55)); rfxx.scale(1, 1.25)
+      const mg = rfxx.createRadialGradient(0, 0, R.w * (L.near ? 0.3 : 0.2), 0, 0, R.w * (L.near ? 0.62 : 0.5)); mg.addColorStop(0, 'rgba(0,0,0,1)'); mg.addColorStop(1, 'rgba(0,0,0,0)')
+      rfxx.fillStyle = mg; rfxx.fillRect(-R.w, -R.h, R.w * 2, R.h * 2); rfxx.restore()
       rfxx.globalCompositeOperation = 'source-atop'
       rfxx.fillStyle = `rgba(0,4,12,${(L.near ? 0.42 : 0.62) - (sel ? 0.16 : 0)})`; rfxx.fillRect(0, 0, RW, RH)
       rfxx.fillStyle = 'rgba(60,90,140,.12)'; rfxx.fillRect(0, 0, RW, RH)
@@ -648,8 +679,12 @@
       const p = Lg.P(q.pid), scared = S.eaten.some(e => e.at >= S.i - 1)
       if (p.child) them = pickR(t.childH)
       else if (q.creature) them = q.ate && Math.random() < 0.5 ? pickR(t.fullC) : scared && Math.random() < 0.5 ? pickR(t.scaredH) : Math.random() < 0.5 ? pickR(t.thanksC) : pickR(t.thanksH)
-      else them = scared ? pickR(t.scaredH) : pickR(t.thanksH)
-      me = q.stain ? (q.creature ? t.innerStain : t.innerStainH) : q.odd ? pickR(t.innerOdd) : pickR(t.innerH)
+      else {
+        const g = q.signs.find(k => q.why && q.why[k] && q.why[k] !== 'seen')
+        them = scared ? pickR(t.scaredH) : g && Math.random() < 0.6 ? REASON[g][q.why[g].n][LI[lang]] : pickR(t.thanksH)
+      }
+      const vis = q.signs.includes('eyes') ? t.innerEyes : q.signs.includes('pale') ? t.innerPale : ''
+      me = q.stain ? (q.creature ? t.innerStain : t.innerStainH) : q.odd ? pickR(t.innerOdd) : vis && Math.random() < 0.6 ? vis : pickR(t.innerH)
       if (room.newBody && !room.bodyShown) { me = t.innerBody + ' ' + me; room.bodyShown = true }
     }
     return (room.lines[key] = [them, me])
@@ -807,7 +842,7 @@
   function tutStep(n) {
     if (n === 0 && ui.zoom) n = 1
     ui.tut = n; const el = $('tut')
-    const tgt = [$('scr'), $('cTalk'), $('bRoster'), $('dec')][n]
+    const tgt = [$('scr'), $('barChat').hidden ? $('cChat') : $('cT_name'), $('bRoster'), $('dec')][n]
     el.hidden = false; el.querySelector('.tx').textContent = tx().tut[n]
     const r = tgt.getBoundingClientRect(), f = el.querySelector('.f'), b = el.querySelector('.tx')
     f.style.left = (r.left + r.width / 2 - 22) + 'px'; f.style.top = (r.top + r.height / 2 - 22) + 'px'
@@ -875,7 +910,7 @@
     ui.zoom = ui.zoom ? 0 : 1
     if (ui.tut === 0) tutStep(1)
   })
-  $('cTalk').onclick = () => check('talk'); $('cHand').onclick = () => check('palm'); $('cLight').onclick = () => check('light'); $('cPeep').onclick = () => check('peep')
+  $('cT_name').onclick = () => check('talk'); $('cHand').onclick = () => check('palm'); $('cLight').onclick = () => check('light'); $('cPeep').onclick = () => check('peep')
   $('cChat').onclick = () => { if (!$('cChat').disabled) chatMode(true) }; $('cBack').onclick = () => chatMode(false)
   for (const k of Lg.TOPICS) $('cT_' + k).onclick = () => chat(k)
   $('bOpen').onclick = () => decide('open'); $('bHang').onclick = () => decide('hang')
@@ -901,7 +936,7 @@
     const k = e.key.toLowerCase()
     if (k === 't' || k === 'b') { if (room.on) front(); else turn(); return }
     if (room.on) { if (k === 'x') expelSel(); return }
-    if (k === '1') check('talk'); else if (k === '2') check('palm'); else if (k === '3') check('light'); else if (k === '4') check('peep'); else if (k === '5') chatMode($('barChat').hidden)
+    if (!$('barChat').hidden && /^[1-6]$/.test(k)) { if (k === '1') check('talk'); else if (k === '6') chatMode(false); else chat(Lg.TOPICS[+k - 2]) } else if (k === '1') chatMode(true); else if (k === '2') check('palm'); else if (k === '3') check('light'); else if (k === '4') check('peep')
     else if (k === 'z' || k === ' ') $('scr').click(); else if (k === 'o') decide('open'); else if (k === 'h') decide('hang')
     else if (k === 'r') $('bRoster').click(); else if (k === 'escape') { $('roster').hidden = true }
   })

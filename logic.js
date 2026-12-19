@@ -3,48 +3,44 @@
   // ブラウザでは data.js の const は window に載らないので名前で読む
   const D = G || require('./data.js')
   const { CFG, PEOPLE, FILLER } = D
-  const TELLS = ['blink', 'breath', 'glitch', 'talk', 'palm', 'light', 'peep']
-  const PASSIVE = ['blink', 'breath', 'glitch'], ACTIVE = ['talk', 'palm', 'light', 'peep']
-  const CHILD_TELLS = ['glitch', 'talk', 'peep']
-  const HUMAN_ODD = [['peep', 0.12], ['glitch', 0.12], ['talk', 0.12], ['light', 0.1]]
-  const TOPICS = ['what', 'family', 'like', 'out']
-
+  const SIGNS = D.SIGNS || ['eyes', 'pale', 'nails', 'palm', 'light', 'talk']
+  const TELLS = SIGNS.concat(['glitch'])
+  const RAND_H = ['eyes', 'pale', 'nails']   // 人間にたまたま出る兆候（理由つき）。palm・light・talk は人のくせ（大工・眼鏡・酔っ払いなど）で出る
+  const TOPICS = ['family', 'job', 'what', 'out']   // 雑談の話題。名前と住所は check('talk')
   function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
   const pick = (r, a) => a[Math.floor(r() * a.length)]
   function shuffle(r, a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
   const P = id => PEOPLE.find(p => p.id === id)
 
   function roster() {
-    const rows = PEOPLE.filter(p => Array.isArray(p.addr)).map(p => ({ addr: p.addr, nm: p.nm })).concat(FILLER)
+    const rows = PEOPLE.filter(p => Array.isArray(p.addr)).map(p => ({ addr: p.addr, nm: p.nm, id: p.id })).concat(FILLER.map((f, k) => Object.assign({ fk: k }, f)))
     rows.push({ addr: CFG.home, home: true })
     rows.sort((a, b) => a.addr[0] - b.addr[0] || a.addr[1] - b.addr[1])
     return rows
   }
 
+  const nOf = (r, w) => { let x = r(), k = 0; while (k < w.length - 1 && x >= w[k]) { x -= w[k]; k++ } return k }
+  // 兆候は人間にも化け物にも出る。人間の兆候には理由があり（雑談の話題のどれかで話す・無いこともある）、くせ（大工の指・眼鏡・酔っ払い）は見れば分かる。
+  // 化け物は兆候0〜3個で、理由を言わない。だから「理由の付かない兆候が重なるほど怪しい」が推理になる
   function makeVisitor(r, pid, creature, extra) {
-    const p = P(pid), v = Object.assign({ pid, creature, tells: [], patience: CFG.patience[0] + r() * (CFG.patience[1] - CFG.patience[0]) }, extra)
-    if (creature) {
-      if (p.child) v.tells = shuffle(r, CHILD_TELLS).slice(0, 2)
-      else {
-        const pas = r() < 0.6 ? [pick(r, PASSIVE)] : []
-        v.tells = pas.concat(shuffle(r, ACTIVE).slice(0, 3 - pas.length))
+    const p = P(pid), v = Object.assign({ pid, creature, tells: [], odd: [], why: {}, patience: CFG.patience[0] + r() * (CFG.patience[1] - CFG.patience[0]) }, extra)
+    const can = p.child ? ['eyes', 'pale', 'talk'] : SIGNS
+    if (creature) v.tells = shuffle(r, can).slice(0, nOf(r, CFG.signC))
+    else {
+      if (p.quirk && r() < p.quirk.p) { v.odd.push(p.quirk.t); v.why[p.quirk.t] = 'seen' }
+      for (const k of shuffle(r, RAND_H).slice(0, p.child ? 0 : nOf(r, CFG.signH))) if (!v.odd.includes(k) && v.odd.length < 2) {
+        v.odd.push(k); v.why[k] = r() < CFG.reasonP ? { topic: pick(r, ['family', 'job', 'what']), n: Math.floor(r() * 2) } : null
       }
-    } else {
-      v.odd = []
-      if (p.quirk && r() < p.quirk.p) v.odd.push(p.quirk.t)
-      for (const [t, pr] of HUMAN_ODD) if (!p.child && !v.odd.includes(t) && r() < pr) v.odd.push(t)
-      if (v.odd.length > 2) v.odd.length = 2
     }
+    v.glitch = r() < (creature ? CFG.glitchC : CFG.glitchH) || (!creature && p.quirk && p.quirk.t === 'glitch')
+    if (v.glitch && !v.odd.includes('glitch') && !creature) v.odd.push('glitch')
+    if (v.glitch && creature) v.tells.push('glitch')
+    const talky = v.tells.includes('talk') || v.odd.includes('talk')
     v.talkV = pick(r, ['own', 'echo', 'wrong'])
-    if (v.talkV === 'wrong') {
-      const others = roster().filter(x => !x.home && !(Array.isArray(p.addr) && x.addr[0] === p.addr[0] && x.addr[1] === p.addr[1]))
-      v.wrongAddr = pick(r, others).addr
-    }
-    v.palmV = pick(r, ['six', 'smooth'])
-    const faces = PEOPLE.filter(x => x.id !== pid && !x.child).map(x => x.id)
-    v.peepV = p.child ? 'empty' : (r() < 0.5 ? 'empty' : pick(r, faces))
-    // 雑談の答えが変になるか（4つの話題ごと）。人間も言い間違える・ぼんやりする。変の種類は画面側で決める
-    v.chatOdd = TOPICS.map(() => r() < (creature ? CFG.chatOddC : CFG.chatOddH))
+    const others = roster().filter(x => !x.home && !(Array.isArray(p.addr) && x.addr[0] === p.addr[0] && x.addr[1] === p.addr[1]))
+    v.wrongAddr = pick(r, others).addr
+    v.palmV = 'four'
+    v.chatOdd = TOPICS.map(() => r() < (talky ? CFG.chatOddT : CFG.chatOddN))
     v.chatKind = TOPICS.map(() => pick(r, ['echo', 'shift', 'vague']))
     if (p.child && !creature) v.patience += 6
     return v
@@ -61,7 +57,7 @@
     const idx = shuffle(r, faces.map((_, i) => i).filter(i => !(opts.tutorial && i === 0) && i !== dopAt))
     const cre = new Set(idx.slice(0, CFG.creatures))
     const list = faces.map((pid, i) => makeVisitor(r, pid, cre.has(i)))
-    if (opts.tutorial) { list[0].odd = []; list[0].tutorial = true; list[0].chatOdd = [false, false, false, false] }
+    if (opts.tutorial) { list[0].odd = []; list[0].glitch = false; list[0].tutorial = true; list[0].chatOdd = TOPICS.map(() => false) }
     // 急に出る驚かし（山場の停電とは別に毎晩2回。場所と種類は夜ごとに変わる）
     const pool = shuffle(r, [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => i !== stayAt && i !== dopAt && i !== revAt))
     const types = shuffle(r, ['peep', 'lunge', 'idle'])
@@ -99,7 +95,7 @@
     s.log.push({ i: s.i, pid: v.pid, creature: v.creature, act })
     if (act === 'open') {
       if (s.inside.length >= CFG.cap) return false
-      const q = { uid: v.uid, pid: v.pid, creature: v.creature, doppel: !!v.doppel, looks: 0, at: s.i }
+      const q = { uid: v.uid, pid: v.pid, creature: v.creature, doppel: !!v.doppel, looks: 0, at: s.i, signs: (v.creature ? v.tells : v.odd).filter(k => k !== 'glitch'), why: v.why }
       // 生命体は k 人ぶん後から腹をすかせる（0 なら入ってすぐ）。人間は自分のくせで「変に見える」夜がある
       if (v.creature) { const x = s.r(); q.ripeAt = s.i + (x < CFG.ripe0 ? 0 : x < CFG.ripe0 + CFG.ripe1 ? 1 : 2); q.odd = s.r() < CFG.roomOddC; s.everC++ }
       else q.odd = s.r() < CFG.roomOddH
@@ -113,12 +109,17 @@
 
   // ---------- 振り返る（家の中） ----------
   // 腹をすかせている生命体（今の間）
-  function hungry(s) { return s.inside.filter(q => q.creature && s.i >= q.ripeAt) }
+  // 化け物が2人以上いるか、人間がいない時だけ腹をすかせる（1人だけなら停電まで大人しい）
+  function hungry(s) {
+    const c = s.inside.filter(q => q.creature), h = s.inside.length - c.length
+    return c.length >= 2 || (c.length && !h) ? c.filter(q => s.i >= q.ripeAt) : []
+  }
   // 待ち時間の始まり。この間に食べる生命体を決めておく
   function gapStart(s) { s.gapI = s.i; s.caught = [] }
   // 振り返った。腹をすかせた生命体がいれば襲われる（人間がいなければ必ず・いればたまに）。襲われなければ、その間は食べない
   function look(s) {
-    for (const q of hungry(s)) {
+    // 見られた時は、腹をすかせていれば1人でも飛びかかることがある（食べるのは2人以上の時だけ）
+    for (const q of s.inside.filter(q => q.creature && s.i >= q.ripeAt)) {
       if (s.caught.includes(q.uid)) continue
       const humans = s.inside.some(h => !h.creature)
       if (!humans || s.r() < CFG.attackP) { s.dead = q.uid; return { attack: q } }
@@ -177,7 +178,9 @@
   }
 
   function shows(v, t) { return v.tells.includes(t) || (v.odd || []).includes(t) }
+  // 兆候に理由が付くか（人間だけ）。'seen' は見れば分かるくせ。{topic} はその雑談で話す
+  function reason(v, k) { return v.creature ? null : v.why[k] || null }
 
-  const api = { hungry, gapStart, look, eat, expel, TELLS, TOPICS, rng, roster, newNight, next, decide, afterVisit, revealOrder, ending, count, shows, P }
+  const api = { reason, SIGNS, hungry, gapStart, look, eat, expel, TELLS, TOPICS, rng, roster, newNight, next, decide, afterVisit, revealOrder, ending, count, shows, P }
   if (typeof module !== 'undefined') module.exports = api; else root.Logic = api
 })(typeof window !== 'undefined' ? window : globalThis, typeof CFG !== 'undefined' ? { CFG, PEOPLE, FILLER } : null)
