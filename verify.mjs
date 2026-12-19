@@ -396,7 +396,7 @@ await pq.close()
 
 // ---- 1夜を通す ----
 const nights = {}
-for (const [how, want, name] of [['hang', ['alone'], '全部切る'], ['open', ['swarm', 'erode'], '全部開ける'], ['wait', ['alone'], '何もしない']]) {
+for (const [how, want, name] of [['hang', ['rage'], '全部切る'], ['open', ['swarm', 'erode'], '全部開ける'], ['wait', ['alone'], '何もしない']]) {
   await t(`1夜の通し: ${name} → ${want.join('/')}`, async () => {
     const r = await playNight(p, how, 777, how === 'wait' ? 24 : 10); nights[how] = r; expect(want.includes(r.end), JSON.stringify(r)); return { end: r.end, sc: r.sc.join(',') }
   })
@@ -407,8 +407,27 @@ await t('全部開けた夜: 必ず起きる場面（ノックだけ・顔が残
   expect(sc.includes('knock') && sc.includes('stay') && sc.includes('reveal') && mid >= 2, sc.join(','))
   return sc.join(',')
 })
-await t('全部断った夜: 山場は外から玄関を破られる（家の中の振り向きは無い）', async () => {
-  expect(!nights.hang.sc.includes('reveal') && nights.hang.sc.includes('knock'), nights.hang.sc.join(','))
+await t('全部断った夜: 5人目までに人間が逆上して扉を破る（家の中の振り向きは無い・逆上の場面が出る・図鑑に入る）', async () => {
+  expect(!nights.hang.sc.includes('reveal') && nights.hang.sc.includes('rage'), nights.hang.sc.join(','))
+})
+await t('結末「断られ続けた人が、扉を破った」: 条件（人間4人連続で切る・開ければ戻る・化け物や満員の断りは数えない）と日英韓の文', async () => {
+  const L = (await import('./logic.js')).default || (await import('./logic.js'))
+  const D = await import('./data.js'); const T = D.T || (D.default && D.default.T)
+  let found = 0
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = L.newNight(seed * 31); let v, n = 0
+    while ((v = L.next(s))) { L.decide(s, v, 'hang'); if (s.rage != null) break }
+    const hs = s.log.filter(x => !x.creature && !L.P(x.pid).child).length
+    expect(s.rage != null && L.ending(s) === 'rage' && hs === 4 && s.log[s.log.length - 1].creature === false, 'seed ' + seed + ' ' + JSON.stringify(s.log.map(x => x.act + (x.creature ? 'C' : 'H'))))
+    found++
+  }
+  // 途中で1人開ければ数え直し
+  const s = L.newNight(5); let v, k = 0
+  while ((v = L.next(s))) { L.decide(s, v, k++ === 2 ? 'open' : 'hang'); if (s.rage != null) break }
+  expect(s.rage == null || s.log.filter((x, i) => i > 2 && !x.creature).length >= 4, 'reset')
+  for (const lg of ['ja', 'en', 'ko']) { expect(T[lg].endH.rage && T[lg].endL.rage && T[lg].rageSub.length === 3, lg) }
+  expect(D.ENDINGS.includes('rage'), 'ENDINGS')
+  return found + ' seeds'
 })
 for (const seed of [11, 22, 33]) {
   await t(`1夜の通し: 正体で決めて開ける(seed ${seed}) → 生還`, async () => {

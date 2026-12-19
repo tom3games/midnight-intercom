@@ -48,6 +48,7 @@ function play(bot, seed, pol = TURN.振り返らない) {
     if (t > v.patience) act = 'timeout'
     if (act === 'open' && s.inside.length >= D.CFG.cap) act = 'hang'
     L.decide(s, v, act)
+    if (s.rage != null) break
     sec += Math.min(t, v.patience) + 4 + (D.CFG.gap[0] + D.CFG.gap[1]) / 2
     if (gap(s, pol, act === 'open', rr) === 'dead') break
   }
@@ -90,7 +91,7 @@ function run(name, b, pol) {
   const c = {}; let h = 0, ea = 0, exH = 0, exC = 0
   for (let i = 1; i <= N; i++) { const r = play(b, i * 7919, pol); c[r.end] = (c[r.end] || 0) + 1; h += r.H; ea += r.eaten; exH += r.exH; exC += r.exC }
   const good = (c.perfect || 0) + (c.full || 0) + (c.enough || 0)
-  console.log(name.padEnd(18, '　'), '生還', String(Math.round(good / N * 100)).padStart(3) + '%', '襲われ', String(Math.round((c.behind || 0) / N * 100)).padStart(3) + '%', '保護', (h / N).toFixed(1), '食べられ', (ea / N).toFixed(2), '追出H/C', (exH / N).toFixed(2) + '/' + (exC / N).toFixed(2), JSON.stringify(c))
+  console.log(name.padEnd(18, '　'), '生還', String(Math.round(good / N * 100)).padStart(3) + '%', '襲われ', String(Math.round((c.behind || 0) / N * 100)).padStart(3) + '%', '逆上', String(Math.round((c.rage || 0) / N * 100)).padStart(3) + '%', '保護', (h / N).toFixed(1), '食べられ', (ea / N).toFixed(2), '追出H/C', (exH / N).toFixed(2) + '/' + (exC / N).toFixed(2), JSON.stringify(c))
 }
 console.log('--- 玄関の見分け方（振り返らない）')
 for (const [name, b] of Object.entries(BOTS)) run(name, b, TURN.振り返らない)

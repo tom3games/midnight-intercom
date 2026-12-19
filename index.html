@@ -123,6 +123,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 #dec button[disabled]{opacity:.35}
 body.shake{animation:bshake .09s linear infinite}
 @keyframes bshake{0%{transform:translate(0,0)}25%{transform:translate(-4px,3px)}50%{transform:translate(3px,-3px)}75%{transform:translate(-2px,-2px)}100%{transform:translate(0,0)}}
+#rage{position:fixed;inset:0;z-index:39;background:#000}
+#rage canvas{width:100%;height:100%;display:block}
 #dark{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:40;transition:opacity .08s}
 
 /* 名簿（冷蔵庫に貼ってある紙） */
@@ -253,6 +255,8 @@ body.shake{animation:bshake .09s linear infinite}
   </div>
 </main>
 
+<div id="rage" hidden><canvas id="rageCv"></canvas></div>
+
 <main id="vEnd" class="view" hidden>
   <div class="wrap">
     <p id="eTime">6:00</p>
@@ -296,11 +300,11 @@ body.shake{animation:bshake .09s linear infinite}
 </script>
 <script src="tm.js?v=1" data-game="midnight-intercom"></script>
 <script src="sfx.js?v=2"></script>
-<script src="data.js?v=6"></script>
-<script src="logic.js?v=5"></script>
+<script src="data.js?v=7"></script>
+<script src="logic.js?v=6"></script>
 <script src="eyes.js?v=1"></script>
 <script src="chat.js?v=1"></script>
-<script src="game.js?v=7"></script>
+<script src="game.js?v=8"></script>
 <script src="support.js?v=1" data-ja="インターホンの電池" data-en="intercom batteries" data-ko="인터폰 건전지"></script>
 </body>
 </html>

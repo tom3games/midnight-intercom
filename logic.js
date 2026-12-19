@@ -100,7 +100,12 @@
       if (v.creature) { const x = s.r(); q.ripeAt = s.i + (x < CFG.ripe0 ? 0 : x < CFG.ripe0 + CFG.ripe1 ? 1 : 2); q.odd = s.r() < CFG.roomOddC; s.everC++ }
       else q.odd = s.r() < CFG.roomOddH
       s.inside.push(q)
+      s.streak = 0; s.streakH = 0
     } else {
+      s.streak = (s.streak || 0) + 1
+      if (!v.creature && !P(v.pid).child) s.streakH = (s.streakH || 0) + 1
+      // 人間を開けないまま続けて切ると、4人目が逆上して扉を破る（枠が満杯の時の断りは数えない）
+      if (act === 'hang' && !v.creature && !P(v.pid).child && s.inside.length < CFG.cap && s.streakH >= CFG.rageH && s.rage == null) s.rage = v.uid
       s.refused.push({ pid: v.pid, uid: v.uid })
       if (!v.creature && s.inside.length < CFG.cap) s.lostH++
     }
@@ -173,6 +178,7 @@
 
   function ending(s) {
     const { H, C } = count(s)
+    if (s.rage != null) return 'rage'
     if (s.dead != null) return 'behind'
     if (C >= 2) return 'swarm'
     if (C === 1) return 'erode'

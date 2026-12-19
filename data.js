@@ -1,6 +1,7 @@
 // 深夜のインターホン: 人物・名簿・文言（日英韓）。数は原文の初期案（ideas/horror-intercom-and-super.md 2-4）
 const CFG = {
   visitors: 10, creatures: 3, cap: 6, minRescue: 3,
+  rageH: 4,                 // 開けないまま人間をこの人数連続で切ると、4人目が逆上して扉を破る
   maxLost: 3,               // 人間を帰した数がこれに届くと、外の生命体が増えて朝までに玄関を破る
   patience: [36, 44],       // 通話が自動で切れるまでの秒（人ごとにばらつく。雑談の時間を含む）
   checkCost: 3,             // 確かめる操作1回で余計に減る秒
@@ -196,7 +197,7 @@ const ODD_TALK = {
 }
 // 人間のふつうの答え
 const OK_TALK = { ja: (n, a) => `${n}です。${a}です`, en: (n, a) => `${n}. ${a}.`, ko: (n, a) => `${n}입니다. ${a}예요.` }
-const ENDINGS = ['perfect', 'full', 'enough', 'erode', 'swarm', 'alone', 'spread', 'behind']
+const ENDINGS = ['perfect', 'full', 'enough', 'erode', 'swarm', 'alone', 'spread', 'behind', 'rage']
 const GOOD = { perfect: 1, full: 1, enough: 1 }
 
 // 2026-12-19 作り直し: 文言の差し替え・追加
@@ -214,11 +215,11 @@ Object.assign(T.ja, {
   ],
   howNote: '人間にも、目の充血・顔色・爪の汚れ・話のずれは出る。人間なら理由がある（雑談で話すことがある）。理由の付かない兆候が重なるほど怪しい。断った人は外に残る。5時半に停電する。',
   tut: ['画面を押すと拡大', '雑談で名前と住所を聞く', '名簿で答えを探す', '開けるか、切るか'],
-  endH: { perfect: '全員を見分けて|朝を迎えた', full: 'みんなで朝を迎えた', enough: 'なんとか朝を迎えた', erode: '暗闇で、一人が振り向いた', swarm: '暗闇で、全員が振り向いた', alone: '誰も助けなかった夜', spread: '外の何かが、玄関を破った', behind: '振り返ると、そこにいた' },
-  endL: { perfect: '一人も取りこぼさず、一人も化け物を入れなかった。', full: '一人だけ、外に残した。朝は来た。', enough: '見捨てた数はあるが、助けた数は足りた。', erode: '停電のカメラの中で、その人だけが、こちらを向いた。', swarm: '暗闇の中、家の中の何人もが同時にこちらを向いた。', alone: '誰も入れなかった。扉を叩く音が、四方から聞こえる。', spread: '見捨てた人の数だけ、外の何かが増えた。玄関が、壊れる。', behind: '入れた人のひとりが、すぐ後ろに立っていた。もう、人の顔をしていなかった。' },
+  endH: { perfect: '全員を見分けて|朝を迎えた', full: 'みんなで朝を迎えた', enough: 'なんとか朝を迎えた', erode: '暗闇で、一人が振り向いた', swarm: '暗闇で、全員が振り向いた', alone: '誰も助けなかった夜', spread: '外の何かが、玄関を破った', behind: '振り返ると、そこにいた', rage: '断られ続けた人が、扉を破った' },
+  endL: { perfect: '一人も取りこぼさず、一人も化け物を入れなかった。', full: '一人だけ、外に残した。朝は来た。', enough: '見捨てた数はあるが、助けた数は足りた。', erode: '停電のカメラの中で、その人だけが、こちらを向いた。', swarm: '暗闇の中、家の中の何人もが同時にこちらを向いた。', alone: '誰も入れなかった。扉を叩く音が、四方から聞こえる。', spread: '見捨てた人の数だけ、外の何かが増えた。玄関が、壊れる。', behind: '入れた人のひとりが、すぐ後ろに立っていた。もう、人の顔をしていなかった。', rage: '化け物ではなかった。ただの人間が、断られ続けて逆上した。扉が、突き破られる。' },
   bChat: '雑談', bBack: '戻る', tpc: { name: '名前と住所', family: '家族', job: '仕事', what: '出来事', out: '外の様子' },
   chatQ: { name: 'お名前と、ご住所は？', what: 'なにがあったんですか？', family: 'ご家族は？', job: 'お仕事は？', out: '外は、どんな様子ですか？' },
-  vagueC: '……はい。……そうです。', vagueH: 'ごめんなさい、頭が回らなくて……', revLine: 'どうして、開けてくれなかったの……？',
+  vagueC: '……はい。……そうです。', vagueH: 'ごめんなさい、頭が回らなくて……', revLine: 'どうして、開けてくれなかったの……？', rageSub: ['……どうして。', '開けろ。', '開けろォッ！！'],
   bTurn: '振り返る', bFront: '前を向く', bExpel: '追い出す',
   thanksH: ['あ、ありがとう、ございます……', '本当に……助かりました……', 'ここ……あったかい、ですね……', 'ごめんなさい、震えが、止まらなくて……'],
   thanksC: ['ありがとう、ございます。ありがとう、ございます。', 'あったかい。あったかい。あったかい、ですね', '……たすかりました。たすかり、ました', '（何も言わずに、こちらを見ている）'],
@@ -251,11 +252,11 @@ Object.assign(T.en, {
   ],
   howNote: 'Humans can have red eyes, pale skin, dirty nails or wander in their talk too. A human has a reason (they may tell you in a chat). The more unexplained signs, the more suspicious. Those you refuse stay outside. The power cuts at 5:30.',
   tut: ['Tap the screen to zoom', 'Chat: ask name and address', 'Check the answer on the list', 'Open, or hang up'],
-  endH: { perfect: 'You saw through them all', full: 'Morning, together', enough: 'You made it to morning', erode: 'In the dark, one of them turned', swarm: 'In the dark, all of them turned', alone: 'You helped no one', spread: 'Something outside broke in', behind: 'It was right behind you' },
-  endL: { perfect: 'Nobody left behind, nothing let in.', full: 'One person stayed outside. Morning came.', enough: 'You turned some away, but saved enough.', erode: 'On the blackout camera, only that one faced you.', swarm: 'In the dark, several of them turned at once.', alone: 'You let no one in. Knocking, from every side.', spread: 'For each person you turned away, something outside multiplied. The door gives.', behind: 'One of the people you let in stood right behind you. It no longer wore a human face.' },
+  endH: { perfect: 'You saw through them all', full: 'Morning, together', enough: 'You made it to morning', erode: 'In the dark, one of them turned', swarm: 'In the dark, all of them turned', alone: 'You helped no one', spread: 'Something outside broke in', behind: 'It was right behind you', rage: 'Turned away once too often, they broke the door' },
+  endL: { perfect: 'Nobody left behind, nothing let in.', full: 'One person stayed outside. Morning came.', enough: 'You turned some away, but saved enough.', erode: 'On the blackout camera, only that one faced you.', swarm: 'In the dark, several of them turned at once.', alone: 'You let no one in. Knocking, from every side.', spread: 'For each person you turned away, something outside multiplied. The door gives.', behind: 'One of the people you let in stood right behind you. It no longer wore a human face.', rage: 'Not a monster. Just a person, turned away once too often. The door is smashed in.' },
   bChat: 'Chat', bBack: 'Back', tpc: { name: 'Name', family: 'Family', job: 'Job', what: 'Events', out: 'Outside' },
   chatQ: { name: 'Your name and address?', what: 'What happened?', family: 'Do you have family?', job: 'What do you do?', out: 'How is it outside?' },
-  vagueC: '……Yes. ……That is so.', vagueH: 'Sorry, my head is spinning…', revLine: 'Why didn\'t you open the door…?',
+  vagueC: '……Yes. ……That is so.', vagueH: 'Sorry, my head is spinning…', revLine: 'Why didn\'t you open the door…?', rageSub: ['…Why.', 'Open up.', 'OPEN THE DOOR!!'],
   bTurn: 'Look back', bFront: 'Face the door', bExpel: 'Send out',
   thanksH: ['Th-thank you… thank you…', 'Really… you saved me…', 'It\'s… so warm in here…', 'Sorry, I can\'t stop shaking…'],
   thanksC: ['Thank you. Thank you. Thank you.', 'Warm. Warm. It is warm, isn\'t it', '…You saved me. You, saved, me', '(It says nothing. It is looking at you.)'],
@@ -288,11 +289,11 @@ Object.assign(T.ko, {
   ],
   howNote: '사람도 눈 충혈・안색・손톱의 때・말이 어긋나는 일은 있다. 사람이라면 이유가 있다 (잡담에서 말할 때가 있다). 이유 없는 징후가 겹칠수록 수상하다. 거절한 사람은 밖에 남는다. 5시 반에 정전된다.',
   tut: ['화면을 누르면 확대', '잡담으로 이름과 주소 묻기', '명부에서 답 찾기', '열까, 끊을까'],
-  endH: { perfect: '전부 간파하고 아침을 맞았다', full: '모두 함께 아침을', enough: '간신히 아침을 맞았다', erode: '어둠 속에서 한 명이 돌아봤다', swarm: '어둠 속에서 모두가 돌아봤다', alone: '아무도 돕지 않은 밤', spread: '밖의 무언가가 현관을 부쉈다', behind: '돌아보니, 거기 있었다' },
-  endL: { perfect: '한 명도 놓치지 않았고, 괴물도 들이지 않았다.', full: '한 명만 밖에 남겼다. 아침은 왔다.', enough: '외면한 사람도 있지만, 구한 수는 충분했다.', erode: '정전 카메라 속에서 그 사람만 이쪽을 향했다.', swarm: '어둠 속에서 집 안의 여럿이 동시에 이쪽을 향했다.', alone: '아무도 들이지 않았다. 문 두드리는 소리가 사방에서 들린다.', spread: '외면한 사람 수만큼 밖의 무언가가 늘었다. 현관이 무너진다.', behind: '들인 사람 중 하나가 바로 뒤에 서 있었다. 더 이상 사람의 얼굴이 아니었다.' },
+  endH: { perfect: '전부 간파하고 아침을 맞았다', full: '모두 함께 아침을', enough: '간신히 아침을 맞았다', erode: '어둠 속에서 한 명이 돌아봤다', swarm: '어둠 속에서 모두가 돌아봤다', alone: '아무도 돕지 않은 밤', spread: '밖의 무언가가 현관을 부쉈다', behind: '돌아보니, 거기 있었다', rage: '계속 거절당한 사람이 문을 부쉈다' },
+  endL: { perfect: '한 명도 놓치지 않았고, 괴물도 들이지 않았다.', full: '한 명만 밖에 남겼다. 아침은 왔다.', enough: '외면한 사람도 있지만, 구한 수는 충분했다.', erode: '정전 카메라 속에서 그 사람만 이쪽을 향했다.', swarm: '어둠 속에서 집 안의 여럿이 동시에 이쪽을 향했다.', alone: '아무도 들이지 않았다. 문 두드리는 소리가 사방에서 들린다.', spread: '외면한 사람 수만큼 밖의 무언가가 늘었다. 현관이 무너진다.', behind: '들인 사람 중 하나가 바로 뒤에 서 있었다. 더 이상 사람의 얼굴이 아니었다.', rage: '괴물이 아니었다. 계속 거절당한 평범한 사람이 격분했다. 문이 부서진다.' },
   bChat: '잡담', bBack: '뒤로', tpc: { name: '이름・주소', family: '가족', job: '직업', what: '일', out: '바깥' },
   chatQ: { name: '성함과 주소는요?', what: '무슨 일이 있었어요?', family: '가족은요?', job: '무슨 일 하세요?', out: '바깥은 어떤가요?' },
-  vagueC: '……네. ……그렇습니다.', vagueH: '미안해요, 머리가 안 돌아가서……', revLine: '왜 문을 안 열어 줬어……?',
+  vagueC: '……네. ……그렇습니다.', vagueH: '미안해요, 머리가 안 돌아가서……', revLine: '왜 문을 안 열어 줬어……?', rageSub: ['……왜.', '열어.', '문 열어어엇!!'],
   bTurn: '뒤돌아보기', bFront: '앞을 보기', bExpel: '내보내기',
   thanksH: ['고, 고맙습니다……', '정말……살았어요……', '여기……따뜻하네요……', '미안해요, 떨림이 안 멈춰서……'],
   thanksC: ['고맙습니다. 고맙습니다.', '따뜻해. 따뜻해. 따뜻, 하네요', '……살았어요. 살, 았어요', '(아무 말 없이 이쪽을 보고 있다)'],

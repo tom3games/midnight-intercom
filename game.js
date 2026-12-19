@@ -53,7 +53,7 @@
     bell: ['snd/bell.mp3', 'snd/bell2.mp3'], knock: ['snd/knock_a.mp3', 'snd/knock_b.mp3', 'snd/knock_c.mp3'],
     unlock: 'snd/unlock.mp3', key: 'snd/key1.mp3', close: 'snd/dclose1.mp3', thud: ['snd/heavy1.mp3', 'snd/heavy2.mp3'],
     st: ['snd/st1.mp3', 'snd/st2.mp3', 'snd/st3.mp3'], stlong: 'snd/stlong.mp3', away: ['snd/stepw1.mp3', 'snd/stepw2.mp3'], inStep: ['snd/stepi1.mp3', 'snd/stepi2.mp3'], breath: 'snd/breath.mp3',
-    rooster: 'snd/rooster.mp3',
+    rooster: 'snd/rooster.mp3', doorbreak: 'snd/doorbreak.mp3', roar: 'voice/roar.mp3',
     scr_f: 'voice/scr_f.mp3?v=2', scr_m: 'voice/scr_m.mp3?v=2', out_f: 'voice/out_f.mp3', in_f: 'voice/in_f.mp3', out_m: 'voice/out_m.mp3', in_m: 'voice/in_m.mp3', child: 'voice/child.mp3', scr_c: 'voice/scr_c.mp3',
   })
   let muted = store.get('mi_mute', false); Snd.setMute(muted)
@@ -540,6 +540,7 @@
       Lg.decide(S, v, 'timeout')
       Snd.play('away', { vol: 0.3, dest: 'muf' })
     }
+    if (act === 'hang' && S.rage === v.uid) return rageEnd(v)
     renderStrip()
     if (stay) {
       // 帰った（入れた）はずの顔が、モニターに残っている
@@ -555,6 +556,53 @@
       if (k >= S.list.length) { await wait(800); await scare('mon', ui.sc) } else { ui.sc.done = true; S.scares.push({ at: k, type: 'idle' }) }
     }
     afterVisit(v, act)
+  }
+
+
+  // 断られ続けた人間が逆上して扉を破る。叩く→沈黙→破られて、顔が画面いっぱいに迫る
+  async function rageEnd(v) {
+    token++; S.ended = true; ui.busy = true; setChecks(false); chatMode(false); ui.gap = false
+    const sub = tx().rageSub
+    window.__scares.push('rage')
+    ui.off = 0; ui.view = 'cam'; V = v; bed(false)
+    await wait(900)
+    setSub('', sub[0]); Snd.play('knock', { vol: 0.8 }); await wait(1300)
+    setSub('', sub[1])
+    for (let k = 0; k < 6; k++) { Snd.play('knock', { vol: 0.75 + k * 0.05 }); if (k > 2) document.body.classList.add('shake'); await wait(560 - k * 70) }
+    setSub('', sub[2])
+    for (let k = 0; k < 3; k++) { Snd.play('thud', { vol: 0.95, jitter: 0 }); document.body.classList.add('shake'); await wait(260); document.body.classList.remove('shake'); await wait(210 - k * 40) }
+    // 沈黙。音が全部消え、モニターが落ちる
+    document.body.classList.remove('shake'); setSub('', ''); Snd.duck(0.01, 6)
+    ui.view = 'off'; V = null; await wait(2300)
+    // 破られる
+    const rg = $('rage'), cv = $('rageCv'), x = cv.getContext('2d'), im = IMG[v.pid], e = EYE(v.pid)
+    const W = cv.width = 360, H = cv.height = Math.round(360 * (innerHeight / innerWidth))
+    rg.hidden = false
+    const t0 = performance.now(); let run = true
+    const draw = () => {
+      if (!run) return
+      const a = (performance.now() - t0) / 1000
+      const k = Math.min(1, a / 0.16), ease = 1 - (1 - k) * (1 - k) * (1 - k)
+      x.fillStyle = '#050000'; x.fillRect(0, 0, W, H)
+      if (im && im.naturalWidth) {
+        const iw = im.naturalWidth, ih = im.naturalHeight, span = Math.max(0.04, e[2] - e[0]) * iw
+        const cx = (e[0] + e[2]) / 2 * iw, cy = e[1] * ih + span * 0.85
+        const sw = span * (7.5 - 4.4 * ease - a * 0.45), sh = sw * H / W
+        const j = 14 * (1 - Math.min(1, a / 1.4))
+        x.drawImage(im, cx - sw / 2, cy - sh * 0.5, sw, sh, (Math.random() - 0.5) * j, (Math.random() - 0.5) * j, W, H)
+      }
+      x.fillStyle = `rgba(150,0,0,${0.42 - ease * 0.16})`; x.globalCompositeOperation = 'multiply'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'
+      if (a < 0.12) { x.fillStyle = `rgba(255,255,255,${0.9 - a * 7})`; x.fillRect(0, 0, W, H) }
+      const g = x.createRadialGradient(W / 2, H * 0.45, W * 0.2, W / 2, H * 0.45, W * 0.85); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.85)'); x.fillStyle = g; x.fillRect(0, 0, W, H)
+      requestAnimationFrame(draw)
+    }
+    Snd.duck(1, 0.1); Snd.play('doorbreak', { vol: 1, jitter: 0 }); Snd.play('thud', { vol: 0.95, jitter: 0 }); Snd.play('roar', { vol: 1, jitter: 0, delay: 0.08 })
+    document.body.classList.add('shake'); draw(); window.__rageShown = true
+    await wait(2300); window.__rageShot && await window.__rageShot()
+    await wait(300); document.body.classList.remove('shake')
+    const d = $('dark'); d.style.transition = 'opacity .25s'; d.style.opacity = 1; await wait(500)
+    run = false; rg.hidden = true; $('roster').hidden = true; d.style.opacity = 0; d.style.transition = ''
+    showEnd('rage')
   }
 
   async function afterVisit(v, act) {
