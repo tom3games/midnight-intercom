@@ -83,6 +83,9 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 #bTurn{flex-shrink:0;white-space:nowrap;display:flex;align-items:center;gap:5px;height:44px;padding:0 10px;background:#2c2e33;color:#e6e2d6;border:1px solid #4a4c52;border-radius:22px;font-weight:800;font-size:14px;box-shadow:0 3px 0 rgba(0,0,0,.5)}
 #bTurn[disabled]{opacity:.35}
 #bTurn.cue{animation:tcue 1.6s ease-in-out infinite}
+#bTurn.hold{animation:thold .5s steps(2) infinite;color:#ff8a7a;border-color:#a33}
+@keyframes thold{0%{transform:translateX(-1px)}100%{transform:translateX(1px)}}
+#sub .breath{color:#ffb3a8;font-style:italic}
 @keyframes tcue{50%{border-color:#a8a294;box-shadow:0 0 14px rgba(230,226,214,.25),0 3px 0 rgba(0,0,0,.5)}}
 #room{position:absolute;inset:0;z-index:20;background:#020306;display:flex;flex-direction:column;opacity:0;transition:opacity .35s}
 #room.on{opacity:1}
@@ -292,12 +295,12 @@ body.shake{animation:bshake .09s linear infinite}
 })();
 </script>
 <script src="tm.js?v=1" data-game="midnight-intercom"></script>
-<script src="sfx.js?v=1"></script>
-<script src="data.js?v=4"></script>
-<script src="logic.js?v=4"></script>
+<script src="sfx.js?v=2"></script>
+<script src="data.js?v=5"></script>
+<script src="logic.js?v=5"></script>
 <script src="eyes.js?v=1"></script>
 <script src="chat.js?v=1"></script>
-<script src="game.js?v=5"></script>
+<script src="game.js?v=6"></script>
 <script src="support.js?v=1" data-ja="インターホンの電池" data-en="intercom batteries" data-ko="인터폰 건전지"></script>
 </body>
 </html>

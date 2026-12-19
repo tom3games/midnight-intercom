@@ -52,7 +52,7 @@
   Snd.def({
     bell: ['snd/bell.mp3', 'snd/bell2.mp3'], knock: ['snd/knock_a.mp3', 'snd/knock_b.mp3', 'snd/knock_c.mp3'],
     unlock: 'snd/unlock.mp3', key: 'snd/key1.mp3', close: 'snd/dclose1.mp3', thud: ['snd/heavy1.mp3', 'snd/heavy2.mp3'],
-    st: ['snd/st1.mp3', 'snd/st2.mp3', 'snd/st3.mp3'], stlong: 'snd/stlong.mp3', away: ['snd/stepw1.mp3', 'snd/stepw2.mp3'], inStep: ['snd/stepi1.mp3', 'snd/stepi2.mp3'],
+    st: ['snd/st1.mp3', 'snd/st2.mp3', 'snd/st3.mp3'], stlong: 'snd/stlong.mp3', away: ['snd/stepw1.mp3', 'snd/stepw2.mp3'], inStep: ['snd/stepi1.mp3', 'snd/stepi2.mp3'], breath: 'snd/breath.mp3',
     rooster: 'snd/rooster.mp3',
     scr_f: 'voice/scr_f.mp3?v=2', scr_m: 'voice/scr_m.mp3?v=2', out_f: 'voice/out_f.mp3', in_f: 'voice/in_f.mp3', out_m: 'voice/out_m.mp3', in_m: 'voice/in_m.mp3', child: 'voice/child.mp3', scr_c: 'voice/scr_c.mp3',
   })
@@ -701,7 +701,8 @@
     room.newBody = S.eaten.length > room.seen; room.bodyShown = false; room.seen = S.eaten.length
     fitRoom(); $('room').hidden = false; void $('room').offsetWidth; $('room').classList.add('on'); fitRoom()
     Snd.play('inStep', { vol: 0.4 })
-    const r = Lg.look(S)
+    // 荒い息が聞こえている間に振り返ると、腹をすかせた化け物に襲われることがある。息が止んだ後や、待ち時間の外なら襲われない
+    const r = Lg.look(S, !(ui.gap && ui.breathing))
     if (r && r.attack) return attack(r.attack)
     const lay = roomLayout(); room.sel = lay.length ? lay[0].q.uid : null
     showLines()
@@ -756,17 +757,21 @@
 
   // 訪問と訪問の間の静かな時間。後ろの部屋で物音がする。見ていない間に、腹をすかせた生命体が中の人を食べる
   async function gap() {
-    ui.gap = true; Lg.gapStart(S)
-    if (room.on) { const r = Lg.look(S); if (r && r.attack) { attack(r.attack); return false } }
+    ui.gap = true; const br = Lg.gapStart(S); ui.breathing = br
     const len = (CFG.gap[0] + Math.random() * (CFG.gap[1] - CFG.gap[0])) * 1000
     const eatAt = len * (0.4 + Math.random() * 0.35), noiseAt = Math.random() < 0.5 ? len * (0.15 + Math.random() * 0.7) : -1
+    // 腹をすかせた化け物がいる時は、食べるまで後ろから荒い息が聞こえる（見る前に聞かせる）
+    let bs = null
+    const stopBreath = () => { if (ui.breathing) { $('bTurn').classList.remove('hold'); if (!room.on) setSub('', '') } ui.breathing = false; if (bs && bs.g) { try { const c = Snd.ctx, g = bs.g.gain; g.setTargetAtTime(0, c.currentTime, 0.15); bs.s.stop(c.currentTime + 0.6) } catch (e) {} } bs = null }
+    if (br) { const s = Snd.play('breath', { vol: 0.55, dest: 'muf', jitter: 0, offset: Math.random() * 10 }); bs = s ? { s, g: s.__g } : null; window.__breaths = (window.__breaths || 0) + 1; $('bTurn').classList.add('hold'); if (!room.on) setSub('', tx().breathSub, 'breath') }
+    if (room.on) { const r = Lg.look(S, !br); if (r && r.attack) { stopBreath(); attack(r.attack); return false } }
     let el = 0, ate = false, noised = false
     const cue = () => { const b = $('bTurn'); b.classList.add('cue'); setTimeout(() => b.classList.remove('cue'), 3500) }
     while (el < len) {
       await wait(250); el += 250
-      if (S.ended) return false
+      if (S.ended) { stopBreath(); return false }
       if (!ate && el >= eatAt) {
-        ate = true
+        ate = true; stopBreath()
         if (!room.on) { const ev = Lg.eat(S); if (ev.length) { window.__eats = (window.__eats || 0) + ev.length; Snd.play('thud', { vol: 0.5, dest: 'muf' }); Snd.play('inStep', { vol: 0.35, dest: 'muf', delay: 0.35 }); renderStrip(); cue() } }
       }
       if (!noised && noiseAt >= 0 && el >= noiseAt) { noised = true; if (!room.on) { Snd.play(Math.random() < 0.5 ? 'inStep' : 'thud', { vol: 0.3, dest: 'muf' }); cue() } }

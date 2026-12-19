@@ -9,8 +9,8 @@ const ACT = 2.5 + D.CFG.checkCost, LAG = 1.5, ROSTER = 3, CHATT = 2.2 + D.CFG.ch
 
 // 振り返りの方針。pre: 待ち時間の始め（食べる前）に振り返るか。post: 物音を聞いた後に振り返るか。sus: 怪しい人を追い出すか
 const SEE = 0.8   // 変な所に人が気づく確率
-function lookAt(s, pol, rr) {
-  const r = L.look(s); if (r) return true
+function lookAt(s, pol, rr, late) {
+  const r = L.look(s, late); if (r) return true
   for (const q of s.inside.slice()) {
     let odd = q.odd || q.stain
     if (odd && rr() > SEE) odd = false
@@ -19,11 +19,11 @@ function lookAt(s, pol, rr) {
   return false
 }
 function gap(s, pol, admitted, rr) {
-  L.gapStart(s)
-  if (pol.pre(admitted, s) && lookAt(s, pol, rr)) return 'dead'
+  const br = L.gapStart(s)
+  if (pol.pre(admitted, s, br) && lookAt(s, pol, rr)) return 'dead'
   const ev = L.eat(s)
   const heard = ev.length > 0 || rr() < 0.15   // 食べる音と、ただの物音
-  if (pol.post && pol.post(heard, s) && lookAt(s, pol, rr)) return 'dead'
+  if (pol.post && pol.post(heard, s, br, admitted) && lookAt(s, pol, rr, true)) return 'dead'
   return ev.length
 }
 let TIME = []
@@ -63,6 +63,9 @@ const TURN = {
   入れた直後だけ_変なら追い出す: { pre: a => a, sus: true },
   物音の後だけ_変なら追い出す: { pre: () => false, post: h => h, sus: true },
   入れた直後と物音の後: { pre: a => a, post: h => h, sus: true },
+  息が無い時だけ始めに見る: { pre: (a, s, br) => !br, sus: true },
+  息が止んでから見る: { pre: () => false, post: (h, s, br) => br || h, sus: true },
+  息を聞き分ける: { pre: (a, s, br) => !br, post: (h, s, br) => br || h, sus: true },
   見たら全員追い出す: { pre: a => a, expelAll: true },
 }
 // 推理: 見る→手→明かり→名前と住所→雑談で理由を探す（時間が残る間）。理由の付かない兆候が th 個以上で断る

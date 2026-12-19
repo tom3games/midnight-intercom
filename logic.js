@@ -115,17 +115,23 @@
     return c.length >= 2 || (c.length && !h) ? c.filter(q => s.i >= q.ripeAt) : []
   }
   // 待ち時間の始まり。この間に食べる生命体を決めておく
-  function gapStart(s) { s.gapI = s.i; s.caught = [] }
+  // 腹をすかせた化け物がいる間は、待ち時間の前半に後ろから荒い息が聞こえる（息の間に見ると襲われることがある）
+  function gapStart(s) { s.gapI = s.i; s.caught = []; s.breath = s.inside.some(q => q.creature && s.i >= q.ripeAt); return s.breath }
   // 振り返った。腹をすかせた生命体がいれば襲われる（人間がいなければ必ず・いればたまに）。襲われなければ、その間は食べない
-  function look(s) {
-    // 見られた時は、腹をすかせていれば1人でも飛びかかることがある（食べるのは2人以上の時だけ）
-    for (const q of s.inside.filter(q => q.creature && s.i >= q.ripeAt)) {
+  // late: 息が止んだ後に見た（襲われない）
+  function look(s, late) {
+    // 息の間に見られた時は、腹をすかせていれば1人でも飛びかかることがある（食べるのは2人以上の時だけ）
+    for (const q of late ? [] : s.inside.filter(q => q.creature && s.i >= q.ripeAt)) {
       if (s.caught.includes(q.uid)) continue
       const humans = s.inside.some(h => !h.creature)
       if (!humans || s.r() < CFG.attackP) { s.dead = q.uid; return { attack: q } }
       s.caught.push(q.uid)
     }
-    for (const q of s.inside) q.looks++
+    for (const q of s.inside) {
+      q.looks++
+      // 息が止んだ後に見ると、腹をすかせた化け物は様子がおかしい（よだれ・こちらを見ている）ことが多い
+      if (late && q.creature && s.i >= q.ripeAt && !q.odd) q.odd = s.r() < CFG.ripeOdd
+    }
     return null
   }
   // 見ていない間に食べる。食べられた人は家の中から消え、見捨てた数に入る

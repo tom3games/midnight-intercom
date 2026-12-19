@@ -333,6 +333,21 @@ await t('腹をすかせた生命体と二人きりで振り返ると、急に�
   const r = await pq.evaluate(() => ({ end: mi.S.end, h: document.getElementById('eH').textContent, sc: window.__scares.slice(), room: document.getElementById('room').hidden, got: JSON.parse(localStorage.getItem('mi_ends') || '[]') }))
   expect(r.end === 'behind' && r.sc.includes('behind') && r.room && r.got.includes('behind') && /振り返る/.test(r.h), JSON.stringify(r)); return r.h
 })
+await t('腹をすかせた化け物がいると、待ち時間に荒い息（音・字幕・ボタンが震える）。息の間に振り返ると襲われる', async () => {
+  await fresh(pq, 61); await admit(pq, true, true)
+  const r = await pq.evaluate(() => ({ br: mi.ui.breathing, n: window.__breaths, sub: document.getElementById('sub').textContent, hold: document.getElementById('bTurn').classList.contains('hold') }))
+  expect(r.br && r.n >= 1 && /荒い息/.test(r.sub) && r.hold, JSON.stringify(r)); return r.sub
+})
+await t('息が止んだ後に振り返ると襲われない（腹をすかせた化け物が変に見えることが多い）', async () => {
+  await fresh(pq, 67); await admit(pq, false); await admit(pq, true, true)
+  await pq.evaluate(() => mi.dbg.speed(1))
+  await until(pq, () => !mi.ui.breathing, 20000)
+  const ok = await pq.evaluate(() => mi.ui.gap)
+  if (ok) { await pq.click('#bTurn'); await pq.waitForTimeout(2600) }
+  const r = await pq.evaluate(() => ({ gap: mi.ui.gap, atk: !!mi.room.atk, end: mi.S.ended, hold: document.getElementById('bTurn').classList.contains('hold') }))
+  if (ok) await pq.click('#bFront').catch(() => {})
+  expect(ok && !r.atk && !r.end && !r.hold && !pq.errs.length, JSON.stringify({ ok, r, e: pq.errs })); return JSON.stringify(r)
+})
 await t('化け物が2人以上いると、見ていない間に中の人を食べる: 人数が減り、振り返ると上半身の無い跡と、食べた方の口元の汚れ', async () => {
   await fresh(pq, 53); await admit(pq, false); await admit(pq, false); await admit(pq, true)
   await admit(pq, true, true)

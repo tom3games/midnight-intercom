@@ -12,7 +12,8 @@ const CFG = {
   sated: 2,                 // 食べた後、次に腹をすかせるまでの人数
   attackP: 0.6,             // 腹をすかせた生命体を振り返って見た時に襲われる確率（家に人間がいる時。いなければ必ず）
   roomOddH: 0.15,           // 人間が振り返った時に変に見える確率
-  roomOddC: 0.6,            // 生命体（まだ食べていない）が変に見える確率
+  roomOddC: 0.6,
+  ripeOdd: 0.7,             // 息が止んだ後に見た時、腹をすかせた化け物が変に見える確率（まだ変に見えていない時）            // 生命体（まだ食べていない）が変に見える確率
   stainC: 0.85, stainH: 0.15,  // 食べられた後、食べた生命体の口元が汚れて見える確率・そばの人間の服が汚れて見える確率
   signH: [0.5, 0.38, 0.12],  // 人間の兆候の数 0/1/2 の割合（くせのある人は別にくせ）
   signC: [0.1, 0.3, 0.4, 0.2], // 化け物の兆候の数 0/1/2/3 の割合
@@ -209,7 +210,7 @@ Object.assign(T.ja, {
     ['玄関灯', '明かりをつける', '目が光らないか'],
     ['のぞき穴', 'ドアから直接見る', 'モニターと同じ人か'],
     ['見ているだけ', '映像', '画面が裂けるように乱れないか'],
-    ['振り返る', '後ろの部屋を見る', '入れた人の様子・誰か減っていないか'],
+    ['振り返る', '後ろの部屋を見る', '荒い息の間は見ない・誰か減っていないか'],
   ],
   howNote: '人間にも、目の充血・顔色・爪の汚れ・話のずれは出る。人間なら理由がある（雑談で話すことがある）。理由の付かない兆候が重なるほど怪しい。断った人は外に残る。5時半に停電する。',
   tut: ['画面を押すと拡大', '雑談で名前と住所を聞く', '名簿で答えを探す', '開けるか、切るか'],
@@ -228,9 +229,9 @@ Object.assign(T.ja, {
   innerOdd: ['（震えていない。さっきまで外にいたのに）', '（まばたきを、していない……？）', '（目が合わない。ずっと、私の後ろを見ている）', '（息をしているように、見えない）'],
   innerStain: '（口のまわりが、黒く濡れている……）', innerStainH: '（服に、黒い染みがついている……）',
   innerBody: '（……さっきまで、あそこに人がいた）', innerEmpty: '（誰もいない。……静かすぎる）',
-  turnBell: '（インターホンが鳴っている）', expelH: 'え……どうして……？　お願い、外は……！', expelC: '……そう。',
+  turnBell: '（インターホンが鳴っている）', breathSub: '（後ろから、荒い息が聞こえる……）', expelH: 'え……どうして……？　お願い、外は……！', expelC: '……そう。',
   skip: '飛ばす', tapNext: 'タップで次へ',
-  intro: ['……テレビで言ってた。人に化けた何かが、町にいるって。', '逃げ遅れた人が、うちを訪ねてくるらしい。入れてあげないと。', 'でも、その中に、化け物が混じってる。', '目が赤い。顔色が悪い。爪が黒い。話がずれる。化け物はそういう所があるらしい。……でも、怖い思いをした人なら、誰だってそうなる。', '話しかけて、名前と住所、家族や仕事を聞こう。名簿と見比べて、変な所に理由があるか確かめる。手を見せてもらうのもいい。化け物は手がおかしいらしい。待たせすぎると帰ってしまう。', '断った人が外でどうなるかは……考えたくない。', '一度断ったのに、また来る顔があったら。それは……', '入れた人は、後ろの部屋にいる。ときどき振り返って、様子を見よう。', '……鳴った。'],
+  intro: ['……テレビで言ってた。人に化けた何かが、町にいるって。', '逃げ遅れた人が、うちを訪ねてくるらしい。入れてあげないと。', 'でも、その中に、化け物が混じってる。', '目が赤い。顔色が悪い。爪が黒い。話がずれる。化け物はそういう所があるらしい。……でも、怖い思いをした人なら、誰だってそうなる。', '話しかけて、名前と住所、家族や仕事を聞こう。名簿と見比べて、変な所に理由があるか確かめる。手を見せてもらうのもいい。化け物は手がおかしいらしい。待たせすぎると帰ってしまう。', '断った人が外でどうなるかは……考えたくない。', '一度断ったのに、また来る顔があったら。それは……', '入れた人は、後ろの部屋にいる。ときどき振り返って、様子を見よう。……でも、後ろから荒い息が聞こえる間は、振り向かないほうがいい。', '……鳴った。'],
   outA: ['サイレンが、ずっと遠くで鳴ってます', 'さっきまで、人の叫び声が…', 'どの家も電気が消えてました', '犬が一匹も、吠えてないんです'],
   jobA: j => `仕事は……${j}です`, childJob: '……わかんない',
   palmQ: '（指は……何本ある？　爪は？）', palmFour: '（指が……4本しかない）', palmNails: '（爪が真っ黒だ。泥……？）', palmOk: '（ふつうの手だ）',
@@ -246,7 +247,7 @@ Object.assign(T.en, {
     ['Light', 'Turn on the porch light', 'Do the eyes shine?'],
     ['Peephole', 'Look through the door', 'Same person as on the screen?'],
     ['Just watch', 'The video', 'Does the picture tear?'],
-    ['Look back', 'Check the room behind', 'How the people inside look. Is anyone missing?'],
+    ['Look back', 'Check the room behind', 'Not while you hear breathing. Is anyone missing?'],
   ],
   howNote: 'Humans can have red eyes, pale skin, dirty nails or wander in their talk too. A human has a reason (they may tell you in a chat). The more unexplained signs, the more suspicious. Those you refuse stay outside. The power cuts at 5:30.',
   tut: ['Tap the screen to zoom', 'Chat: ask name and address', 'Check the answer on the list', 'Open, or hang up'],
@@ -265,9 +266,9 @@ Object.assign(T.en, {
   innerOdd: ['(Not shaking at all. They were just outside.)', '(Not… blinking?)', '(They won\'t meet my eyes. They keep looking behind me.)', '(They don\'t seem to be breathing.)'],
   innerStain: '(Something dark and wet around the mouth…)', innerStainH: '(A dark stain on their clothes…)',
   innerBody: '(…Someone was standing there a moment ago.)', innerEmpty: '(No one. …Too quiet.)',
-  turnBell: '(The intercom is ringing.)', expelH: 'What… why…? Please, not outside…!', expelC: '…I see.',
+  turnBell: '(The intercom is ringing.)', breathSub: '(Heavy breathing, somewhere behind me…)', expelH: 'What… why…? Please, not outside…!', expelC: '…I see.',
   skip: 'Skip', tapNext: 'Tap to continue',
-  intro: ['…The TV said it. Something wearing human faces is in town.', 'People who couldn\'t escape may come knocking. I have to let them in.', 'But some of them are not people.', 'Red eyes. Pale skin. Black nails. Talk that drifts. They say the copies have those. …But anyone who just ran for their life might look like that.', 'Chat with them. Name, address, family, work. Compare with the list and see if the odd things have a reason. Ask to see their hand too: the copies have wrong hands. Keep them waiting too long and they leave.', 'What happens to those I turn away… I don\'t want to think about it.', 'If a face I already refused comes back again… that is…', 'The people I let in will be in the room behind me. I should look back now and then.', '…It rang.'],
+  intro: ['…The TV said it. Something wearing human faces is in town.', 'People who couldn\'t escape may come knocking. I have to let them in.', 'But some of them are not people.', 'Red eyes. Pale skin. Black nails. Talk that drifts. They say the copies have those. …But anyone who just ran for their life might look like that.', 'Chat with them. Name, address, family, work. Compare with the list and see if the odd things have a reason. Ask to see their hand too: the copies have wrong hands. Keep them waiting too long and they leave.', 'What happens to those I turn away… I don\'t want to think about it.', 'If a face I already refused comes back again… that is…', 'The people I let in will be in the room behind me. I should look back now and then. ……But while I hear heavy breathing back there, better not turn around.', '…It rang.'],
   outA: ['Sirens keep sounding far away', 'Until a minute ago, people were screaming…', 'Every house has its lights off', 'Not a single dog is barking'],
   jobA: j => `I'm… ${j}.`, childJob: '…I don\'t know',
   palmQ: '(How many fingers…? The nails?)', palmFour: '(Only… four fingers.)', palmNails: '(The nails are black. Mud…?)', palmOk: '(An ordinary hand.)',
@@ -283,7 +284,7 @@ Object.assign(T.ko, {
     ['현관등', '불 켜기', '눈이 빛나지 않는가'],
     ['문구멍', '문에서 직접 보기', '화면과 같은 사람인가'],
     ['보기만', '영상', '화면이 찢어지듯 흐트러지지 않는가'],
-    ['뒤돌아보기', '뒤쪽 방을 본다', '들인 사람의 모습・누가 사라지지 않았나'],
+    ['뒤돌아보기', '뒤쪽 방을 본다', '숨소리가 들리는 동안은 보지 않기・누가 사라지지 않았나'],
   ],
   howNote: '사람도 눈 충혈・안색・손톱의 때・말이 어긋나는 일은 있다. 사람이라면 이유가 있다 (잡담에서 말할 때가 있다). 이유 없는 징후가 겹칠수록 수상하다. 거절한 사람은 밖에 남는다. 5시 반에 정전된다.',
   tut: ['화면을 누르면 확대', '잡담으로 이름과 주소 묻기', '명부에서 답 찾기', '열까, 끊을까'],
@@ -302,9 +303,9 @@ Object.assign(T.ko, {
   innerOdd: ['(떨지 않는다. 방금까지 밖에 있었는데)', '(눈을……깜빡이지 않는다……?)', '(눈이 마주치지 않는다. 계속 내 뒤를 보고 있다)', '(숨을 쉬는 것 같지 않다)'],
   innerStain: '(입가가 검게 젖어 있다……)', innerStainH: '(옷에 검은 얼룩이 묻어 있다……)',
   innerBody: '(……방금 전까지 저기에 사람이 있었다)', innerEmpty: '(아무도 없다. ……너무 조용하다)',
-  turnBell: '(인터폰이 울리고 있다)', expelH: '네……왜요……? 제발, 밖은……!', expelC: '……그래.',
+  turnBell: '(인터폰이 울리고 있다)', breathSub: '(뒤에서 거친 숨소리가 들린다……)', expelH: '네……왜요……? 제발, 밖은……!', expelC: '……그래.',
   skip: '건너뛰기', tapNext: '탭하면 다음',
-  intro: ['……TV에서 그랬어. 사람으로 변한 무언가가 동네에 있다고.', '대피 못 한 사람들이 우리 집을 찾아올 수 있대. 들여보내 줘야 해.', '그런데 그 속에 괴물이 섞여 있어.', '충혈된 눈. 나쁜 안색. 검은 손톱. 어긋나는 말. 괴물은 그렇대. ……하지만 무서운 일을 겪은 사람이라면 누구나 그럴 수 있어.', '말을 걸어서 이름과 주소, 가족과 직업을 묻자. 명부와 비교하고, 이상한 점에 이유가 있는지 확인해. 손을 보여 달라고 해도 좋아. 괴물은 손이 이상하대. 너무 기다리게 하면 가 버려.', '거절한 사람이 밖에서 어떻게 될지는……생각하고 싶지 않아.', '한 번 거절했는데 또 찾아오는 얼굴이 있다면. 그건……', '들인 사람들은 뒤쪽 방에 있어. 가끔 뒤돌아서 살펴보자.', '……울렸다.'],
+  intro: ['……TV에서 그랬어. 사람으로 변한 무언가가 동네에 있다고.', '대피 못 한 사람들이 우리 집을 찾아올 수 있대. 들여보내 줘야 해.', '그런데 그 속에 괴물이 섞여 있어.', '충혈된 눈. 나쁜 안색. 검은 손톱. 어긋나는 말. 괴물은 그렇대. ……하지만 무서운 일을 겪은 사람이라면 누구나 그럴 수 있어.', '말을 걸어서 이름과 주소, 가족과 직업을 묻자. 명부와 비교하고, 이상한 점에 이유가 있는지 확인해. 손을 보여 달라고 해도 좋아. 괴물은 손이 이상하대. 너무 기다리게 하면 가 버려.', '거절한 사람이 밖에서 어떻게 될지는……생각하고 싶지 않아.', '한 번 거절했는데 또 찾아오는 얼굴이 있다면. 그건……', '들인 사람들은 뒤쪽 방에 있어. 가끔 뒤돌아서 살펴보자. ……하지만 뒤에서 거친 숨소리가 들리는 동안은 돌아보지 않는 게 좋아.', '……울렸다.'],
   outA: ['사이렌이 계속 멀리서 울려요', '아까까지 사람들 비명이…', '집마다 불이 꺼져 있었어요', '개가 한 마리도 안 짖어요'],
   jobA: j => `일은……${j}입니다`, childJob: '……몰라',
   palmQ: '(손가락이……몇 개지? 손톱은?)', palmFour: '(손가락이……4개뿐이다)', palmNails: '(손톱이 새까맣다. 진흙……?)', palmOk: '(평범한 손이다)',
