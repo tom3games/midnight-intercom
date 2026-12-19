@@ -20,4 +20,5 @@
 - snd/unlock.mp3: 100 CC0 SFX #2 / rubberduck / CC0
 - snd/rooster.mp3: File:Medium rooster crowing.ogg / alys / Public domain
 - snd/amb_night.mp3: Crickets Ambient Noise - loopable / Wolfgang_ / CC0
-- voice/*.mp3: VOICEVOX:冥鳴ひまり / VOICEVOX:玄野武宏 / VOICEVOX:ずんだもん（voice/make.sh。遊び方の画面の下にも表記）
+- voice/scr_f.mp3: Female Scream 1（Nocturnal_Vanguard・CC0）／voice/scr_m.mp3・scr_c.mp3: Female high-pitched scream SFX（WuxiaScrub・CC0）の高さを変えた物
+- voice/in_*・out_*・child.mp3: VOICEVOX:冥鳴ひまり / VOICEVOX:玄野武宏 / VOICEVOX:ずんだもん（voice/make.sh。遊び方の画面の下にも表記）

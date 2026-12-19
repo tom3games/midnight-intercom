@@ -54,7 +54,7 @@
     unlock: 'snd/unlock.mp3', key: 'snd/key1.mp3', close: 'snd/dclose1.mp3', thud: ['snd/heavy1.mp3', 'snd/heavy2.mp3'],
     st: ['snd/st1.mp3', 'snd/st2.mp3', 'snd/st3.mp3'], stlong: 'snd/stlong.mp3', away: ['snd/stepw1.mp3', 'snd/stepw2.mp3'], inStep: ['snd/stepi1.mp3', 'snd/stepi2.mp3'],
     rooster: 'snd/rooster.mp3',
-    scr_f: 'voice/scr_f.mp3', scr_m: 'voice/scr_m.mp3', out_f: 'voice/out_f.mp3', in_f: 'voice/in_f.mp3', out_m: 'voice/out_m.mp3', in_m: 'voice/in_m.mp3', child: 'voice/child.mp3',
+    scr_f: 'voice/scr_f.mp3?v=2', scr_m: 'voice/scr_m.mp3?v=2', out_f: 'voice/out_f.mp3', in_f: 'voice/in_f.mp3', out_m: 'voice/out_m.mp3', in_m: 'voice/in_m.mp3', child: 'voice/child.mp3', scr_c: 'voice/scr_c.mp3',
   })
   let muted = store.get('mi_mute', false); Snd.setMute(muted)
   function bed(on) {
@@ -504,7 +504,7 @@
     const hit = Math.random() < (human ? 0.75 : 0.35)
     if (hit) {
       await wait(500)
-      if (p.sex === 'c') Snd.play('child', { vol: 0.9, dest: 'muf' }); else Snd.play('scr_' + p.sex, { vol: 0.6, dest: 'muf', jitter: 0 })
+      if (p.sex === 'c') Snd.play('scr_c', { vol: 0.7, dest: 'muf' }); else Snd.play('scr_' + p.sex, { vol: 0.6, dest: 'muf', jitter: 0 })
       ui.glitchOn = 1; await wait(500); Snd.play('thud', { vol: 0.5, dest: 'muf' }); await wait(700)
       ui.glitchOn = 0; Snd.play('thud', { vol: 0.35, dest: 'muf', delay: 0.2 }); await wait(700)
     } else { Snd.play('away', { vol: 0.35, dest: 'muf' }); await wait(1600) }
@@ -738,7 +738,7 @@
     Lg.expel(S, q.uid); room.fade = null; renderStrip()
     Snd.play('close', { vol: 0.75 })
     await wait(600)
-    if (!q.creature && Math.random() < 0.75) { if (p.sex === 'c') Snd.play('child', { vol: 0.8, dest: 'muf' }); else Snd.play('scr_' + p.sex, { vol: 0.5, dest: 'muf', jitter: 0 }); await wait(500); Snd.play('thud', { vol: 0.45, dest: 'muf' }) }
+    if (!q.creature && Math.random() < 0.75) { if (p.sex === 'c') Snd.play('scr_c', { vol: 0.6, dest: 'muf' }); else Snd.play('scr_' + p.sex, { vol: 0.5, dest: 'muf', jitter: 0 }); await wait(500); Snd.play('thud', { vol: 0.45, dest: 'muf' }) }
     else Snd.play('away', { vol: 0.35, dest: 'muf' })
     await wait(700)
     room.busy = false
