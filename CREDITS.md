@@ -1,0 +1,22 @@
+- snd/bell.mp3: File:Electronic doorbell.ogg / drb400atx / CC0
+- snd/bell2.mp3: File:Doorbell-classic-dingdong.ogg / ? / Public domain
+- snd/fridge.mp3: File:Inside of refrigerator.ogg / stephan / Public domain
+- snd/clock.mp3: File:LA2 kitchen clock.ogg / LA2 / Public domain
+- snd/st1.mp3: Frequency Static Sound Effects / bretbernhoft / CC0
+- snd/st2.mp3: Frequency Static Sound Effects / bretbernhoft / CC0
+- snd/st3.mp3: Frequency Static Sound Effects / bretbernhoft / CC0
+- snd/stepw1.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/stepw2.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/stepi1.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/stepi2.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/breath.mp3: Wikimedia Commons "Breathing man.ogg" by hugh / Public domain
+- snd/knock_a.mp3: File:Knock on door.wav / Asud12 / CC0
+- snd/knock_b.mp3: File:Knocking on wood or door.ogg / stephan / Public domain
+- snd/knock_c.mp3: File:Door knocker audio.ogg / Mx. Granger / CC0
+- snd/heavy1.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/heavy2.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/dclose1.mp3: 50 RPG sound effects / Kenney / CC0
+- snd/key1.mp3: 100 CC0 SFX / rubberduck / CC0
+- snd/unlock.mp3: 100 CC0 SFX #2 / rubberduck / CC0
+- snd/rooster.mp3: File:Medium rooster crowing.ogg / alys / Public domain
+- snd/amb_night.mp3: Crickets Ambient Noise - loopable / Wolfgang_ / CC0
