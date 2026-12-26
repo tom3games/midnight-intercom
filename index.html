@@ -59,8 +59,6 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 #tSub{margin-top:6px;text-align:center;font-size:14px;color:#b9b4a8;letter-spacing:.08em}
 #tEnds{margin:10px auto 0;display:flex;gap:5px;justify-content:center}
 @media (max-height:640px){#tv{width:min(74%,290px);border-width:7px;border-bottom-width:10px}#tH2{font-size:min(11vw,46px,8svh)}.stRow{margin-top:8px}#bStart{height:52px}#tEnds{margin-top:6px}#tv .l1{font-size:16px}#tv .l2{font-size:12px}#tv .band{font-size:13px}}
-/* 2026-12-27 X の中の低い画面（見えている高さ540前後）でスタート広告が下にはみ出す・テレビが潰れて文字が重なる（GA4 で X の中の ok 32%）。テレビを1行の帯にして詰める */
-@media (max-height:600px){#vTitle .wrap{padding-top:calc(4px + env(safe-area-inset-top))}#tv{aspect-ratio:auto;height:56px;flex-shrink:0;width:min(80%,300px);margin-top:0;border-width:5px;border-bottom-width:7px}#tv .band{height:22px;font-size:11px}#tv .l1{top:24px;font-size:13px}#tv .l2,#tv .tick{display:none}#tH1{font-size:16px}#tH2{font-size:min(9vw,33px)}#tSub{margin-top:2px;font-size:13px}#tEnds{margin-top:4px}.stRow{margin-top:6px}#bStart{height:46px}#tSpacer{min-height:4px}}
 #tEnds i{width:9px;height:9px;border:1.5px solid #6d6a62;transform:rotate(45deg)}#tEnds i.on{background:var(--amber);border-color:var(--amber)}
 .stRow{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px}
 #bStart{position:relative;width:min(70vw,290px);height:60px;background:var(--plate);color:var(--ink);border-radius:8px;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 5px 0 #8f8b80,0 0 24px rgba(232,164,58,.25);display:flex;align-items:center;justify-content:center;gap:10px}
@@ -202,6 +200,8 @@ body.shake{animation:bshake .09s linear infinite}
 .xSq{width:58px;height:58px;border-radius:8px;background:#000;border:1.5px solid #55524b;display:flex;align-items:center;justify-content:center}.xSq svg{width:22px;height:22px;fill:#fff}
 #langMenu{position:fixed;z-index:70;background:#f0ede4;border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #langMenu button{display:block;width:120px;height:42px;text-align:left;padding:0 12px;color:#1f1f21;font-weight:700}
+/* 2026-12-27 X の中の低い画面（見えている高さ540前後）でスタート広告が下にはみ出す・テレビが潰れて文字が重なる（GA4 で X の中の ok 32%）。テレビを1行の帯にして詰める。.stRow・#bStart の後ろに置く（前に置くと上書きされる） */
+@media (max-height:600px){#vTitle .wrap{padding-top:calc(4px + env(safe-area-inset-top))}#tv{aspect-ratio:auto;height:56px;flex-shrink:0;width:min(80%,300px);margin-top:0;border-width:5px;border-bottom-width:7px}#tv .band{height:22px;font-size:11px}#tv .l1{top:24px;font-size:13px}#tv .l2,#tv .tick{display:none}#tH1{font-size:16px}#tH2{font-size:min(9vw,33px)}#tSub{margin-top:2px;font-size:13px}#tEnds{margin-top:4px}.stRow{margin-top:6px}#bStart{height:46px}#tSpacer{min-height:4px}}
 </style>
 </head>
 <body>

@@ -27,7 +27,7 @@ await p.evaluate(cap => {
   st.textContent = `#tmSupport,[id*=upport],ins,iframe{display:none!important}
   #__cap{position:fixed;left:0;right:0;top:118px;opacity:0;z-index:60;text-align:center;font:800 27px/1.4 var(--min);color:#f1ecdf;letter-spacing:.08em;-webkit-text-stroke:6px #060707;paint-order:stroke fill;pointer-events:none;white-space:nowrap}
   body.__title #__cap{top:262px}
-  #__end{position:fixed;inset:0;z-index:70;background:#060707;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none}
+  #__end{text-align:center;position:fixed;inset:0;z-index:70;background:#060707;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none}
   #__end small{display:block;font:700 12px var(--mono);letter-spacing:.4em;color:#9fe8b0;opacity:.85;text-align:center;margin-bottom:14px}
   #__end b{display:block;font:800 50px/1.15 var(--min);letter-spacing:.1em;white-space:nowrap;color:#f1ecdf;text-shadow:0 0 18px rgba(200,70,60,.45)}
   #__end p{margin-top:30px;font:700 15px var(--mono);letter-spacing:.12em;color:#c9c6bc;text-align:center}
